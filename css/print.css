@@ -1,0 +1,12 @@
+@font-face { font-family: NotoBn; src: url(../fonts/noto-bengali-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: NotoBn; src: url(../fonts/noto-bengali-700.woff2) format('woff2'); font-weight: 700; }
+@font-face { font-family: Inter; src: url(../fonts/inter-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: Inter; src: url(../fonts/inter-700.woff2) format('woff2'); font-weight: 700; }
+body { font-family: Inter, NotoBn, system-ui, sans-serif; color: #111; margin: 24px; font-size: 12pt; }
+h1 { font-size: 18pt; margin: 0 0 4px; } h2 { font-size: 13pt; margin: 16px 0 4px; }
+.muted { color: #555; font-size: 10pt; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 16px; }
+td, th { border: 1px solid #bbb; padding: 4px 8px; text-align: left; vertical-align: top; }
+th { background: #eef; } .hl td { font-weight: 700; background: #f3f7ee; }
+.note { font-size: 10pt; color: #333; border-left: 3px solid #c90; padding-left: 8px; margin: 6px 0; }
+@page { margin: 14mm; }
