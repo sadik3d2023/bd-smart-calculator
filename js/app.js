@@ -8,7 +8,7 @@ import { CUSTOM, smartScreen } from './ui/custom.js';
 import { resultCard } from './ui/result.js';
 import { reportText } from './export.js';
 
-export const VERSION = '1.0.0';
+export const VERSION = '1.1.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -18,7 +18,7 @@ function applyLook() {
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.lang = settings.lang === 'bn' ? 'bn' : 'en';
   document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b1220' : '#eef4f1');
-  document.title = tr('Bangladesh Smart Calculator', 'বাংলাদেশ স্মার্ট ক্যালকুলেটর');
+  document.title = 'Hisab One · ' + tr('All your calculations in one place', 'সব হিসাব এক জায়গায়');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
 onSettings(() => { applyLook(); renderNav(); });
@@ -28,7 +28,7 @@ const NAV = [['#/', '🏠', 'Home', 'হোম'], ['#/all', '🧮', 'Calculators
 function renderNav() {
   clear(nav);
   const cur = location.hash.split('?')[0] || '#/';
-  nav.appendChild(h('div', { class: 'brand' }, h('img', { src: 'icons/icon.svg', alt: '', width: 32, height: 32 }), h('span', {}, tr('BD Smart Calculator', 'বিডি স্মার্ট ক্যালকুলেটর'))));
+  nav.appendChild(h('div', { class: 'brand' }, h('img', { src: 'icons/logo.png', alt: '', width: 40, height: 40 }), h('span', { class: 'brand-text' }, h('b', {}, 'Hisab One'), h('small', {}, tr('All your calculations in one place', 'সব হিসাব এক জায়গায়')))));
   NAV.forEach(([href, icon, en, bn]) => nav.appendChild(h('a', { href, class: 'nav-item' + (cur === href || (href !== '#/' && cur.startsWith(href)) ? ' active' : ''), 'aria-current': cur === href ? 'page' : null }, h('span', { class: 'nav-icon', 'aria-hidden': 'true' }, icon), h('span', {}, tr(en, bn)))));
 }
 
@@ -44,10 +44,18 @@ const toolCard = (t) => h('a', { class: 'tool-card glass', href: '#/tool/' + t.i
 const searchBox = (onq) => h('input', { type: 'search', class: 'search', placeholder: tr('Search calculators (e.g. land, EMI, GPA)', 'ক্যালকুলেটর খুঁজুন (যেমন: জমি, কিস্তি, জিপিএ)'), 'aria-label': tr('Search', 'খুঁজুন'), oninput: (e) => onq(e.target.value) });
 
 function home() {
-  const body = page(tr('Bangladesh Smart Calculator', 'বাংলাদেশ স্মার্ট ক্যালকুলেটর'));
+  const body = page('Hisab One');
   const results = h('div', { class: 'tool-grid' });
   const sections = h('div', {});
-  body.append(h('p', { class: 'lead' }, tr('84 calculators for land, inheritance, money, business and daily life. Works offline.', 'জমি, উত্তরাধিকার, টাকা, ব্যবসা ও দৈনন্দিন কাজের ৮৪টি ক্যালকুলেটর। অফলাইনেও চলে।')),
+  body.append(h('section', { class: 'hero' },
+      h('div', { class: 'hero-text' },
+        h('p', { class: 'hero-kicker' }, tr('All your calculations in one place', 'সব হিসাব এক জায়গায়')),
+        h('p', { class: 'hero-sub' }, tr('84 calculators for land, inheritance, money, business and daily life. Works offline.', 'জমি, উত্তরাধিকার, টাকা, ব্যবসা ও দৈনন্দিন কাজের ৮৪টি ক্যালকুলেটর। অফলাইনেও চলে।')),
+        h('div', { class: 'hero-actions' },
+          h('a', { class: 'btn hero-btn', href: '#/tool/basic' }, tr('Calculator', 'ক্যালকুলেটর')),
+          h('a', { class: 'btn hero-btn', href: '#/tool/scientific' }, tr('Scientific', 'বৈজ্ঞানিক')),
+          h('a', { class: 'btn hero-btn', href: '#/all' }, tr('All tools', 'সব টুল')))),
+      h('img', { class: 'hero-logo', src: 'icons/logo.png', alt: '', width: 120, height: 120 })),
     h('form', { class: 'smart-quick glass', onsubmit: (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = '#/tool/smart?q=' + encodeURIComponent(q); } },
       h('input', { name: 'q', placeholder: tr('Ask: 5 katha in decimal, 15% of 2500…', 'প্রশ্ন: ৫ কাঠা কত শতাংশ, ২৫০০ এর ১৫%…'), 'aria-label': tr('Smart calculation', 'স্মার্ট হিসাব') }), h('button', { class: 'btn primary' }, '=')),
     searchBox((q) => { clear(results); const r = searchTools(q); results.append(...r.map(toolCard)); sections.hidden = !!q.trim(); if (q.trim() && !r.length) results.appendChild(h('p', { class: 'muted' }, tr('No calculator found', 'কোনো ক্যালকুলেটর পাওয়া যায়নি'))); }),
@@ -157,7 +165,7 @@ function settingsPage() {
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => download(`bd-smart-calculator-backup-${new Date().toISOString().slice(0, 10)}.json`, await makeBackup(), 'application/json') }, '⬇ ', tr('Save backup', 'ব্যাকআপ সংরক্ষণ')),
         h('button', { class: 'btn ghost', onclick: () => fileIn.click() }, '⬆ ', tr('Restore backup', 'ব্যাকআপ ফেরান')), fileIn)),
     h('section', { class: 'card glass' }, h('h2', {}, tr('About', 'সম্পর্কে')),
-      h('p', {}, tr('Bangladesh Smart Calculator (web) version ', 'বাংলাদেশ স্মার্ট ক্যালকুলেটর (ওয়েব) সংস্করণ '), fmt().digits(VERSION)),
+      h('p', {}, tr('Hisab One (web) version ', 'Hisab One (ওয়েব) সংস্করণ '), fmt().digits(VERSION)),
       h('p', { class: 'muted' }, tr('Results are calculation aids. Inheritance, tax, tariff and legal figures must be confirmed with a qualified professional.', 'ফলাফলগুলো হিসাব সহায়িকা। উত্তরাধিকার, কর, ট্যারিফ ও আইনি হিসাব যোগ্য পেশাজীবীর সাথে নিশ্চিত করুন।')),
       h('a', { href: '#/privacy', class: 'btn ghost small' }, tr('Privacy policy', 'গোপনীয়তা নীতি'))));
 }
@@ -205,7 +213,7 @@ function lockScreen() {
   const key = (k) => { if (k === '⌫') pin = pin.slice(0, -1); else if (k === 'OK') { if (pin.length >= 4) check(); return; } else if (pin.length < 8) pin += k; draw(); };
   document.onkeydown = (e) => { if (/^\d$/.test(e.key)) key(e.key); else if (e.key === 'Backspace') key('⌫'); else if (e.key === 'Enter') key('OK'); };
   const f = fmt();
-  main.appendChild(h('section', { class: 'lock glass' }, h('img', { src: 'icons/icon.svg', alt: '', width: 72, height: 72 }), h('h1', {}, tr('Enter PIN', 'পিন দিন')), dots, msg,
+  main.appendChild(h('section', { class: 'lock glass' }, h('img', { src: 'icons/logo.png', alt: '', width: 88, height: 88 }), h('h1', {}, tr('Enter PIN', 'পিন দিন')), dots, msg,
     h('div', { class: 'keys pin' }, ['1', '2', '3', '4', '5', '6', '7', '8', '9', '⌫', '0', 'OK'].map((k) => h('button', { class: 'key' + (k === 'OK' ? ' eq' : ''), onclick: () => key(k) }, /\d/.test(k) ? f.digits(k) : k))),
     h('p', { class: 'muted' }, tr('Forgot the PIN? Clear this site\'s data in your browser settings (this also deletes saved history).', 'পিন ভুলে গেছেন? ব্রাউজারের সেটিংসে এই সাইটের ডেটা মুছুন (এতে সংরক্ষিত ইতিহাসও মুছে যাবে)।'))));
   draw();

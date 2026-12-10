@@ -16,7 +16,7 @@ export function reportText(r, lang) {
   }
   if (r.steps?.length) { out.push('', L('Formula / steps', 'সূত্র / ধাপ')); r.steps.forEach((s) => out.push('  • ' + L(s.en, s.bn))); }
   if (r.notes?.length) { out.push(''); r.notes.forEach((n) => out.push('※ ' + L(n.en, n.bn))); }
-  out.push('', L('Calculated with Bangladesh Smart Calculator', 'বাংলাদেশ স্মার্ট ক্যালকুলেটর দিয়ে হিসাব করা'));
+  out.push('', L('Calculated with Hisab One', 'Hisab One দিয়ে হিসাব করা'));
   return out.join('\n');
 }
 
@@ -91,7 +91,7 @@ export function printReport(r, lang) {
   for (const t of r.tables || []) { b.appendChild(mk('h2', L(t.titleEn, t.titleBn))); b.appendChild(table(L(t.headersEn, t.headersBn), t.rows)); }
   if (r.steps?.length) { b.appendChild(mk('h2', L('Formula / steps', 'সূত্র / ধাপ'))); r.steps.forEach((s) => b.appendChild(mk('div', '• ' + L(s.en, s.bn)))); }
   (r.notes || []).forEach((n) => b.appendChild(mk('div', L(n.en, n.bn), 'note')));
-  b.appendChild(mk('p', L('Calculated with Bangladesh Smart Calculator', 'বাংলাদেশ স্মার্ট ক্যালকুলেটর দিয়ে হিসাব করা'), 'muted'));
+  b.appendChild(mk('p', L('Calculated with Hisab One', 'Hisab One দিয়ে হিসাব করা'), 'muted'));
   const go = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
   const ready = () => (d.fonts?.ready ?? Promise.resolve()).then(() => setTimeout(go, 150));
   st.onload = ready; st.onerror = ready;

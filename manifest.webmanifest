@@ -1,18 +1,17 @@
 {
-  "name": "Bangladesh Smart Calculator",
-  "short_name": "BD Calculator",
-  "description": "Land, inheritance, money, business and daily calculators in Bangla and English. Works offline.",
+  "name": "Hisab One",
+  "short_name": "Hisab One",
+  "description": "সব হিসাব এক জায়গায় — Land, inheritance, money, business and daily calculators in Bangla and English. Works offline.",
   "lang": "bn",
   "start_url": "./#/",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#0b1220",
-  "theme_color": "#0f766e",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
   "categories": ["finance", "productivity", "utilities"],
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
     { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
-    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

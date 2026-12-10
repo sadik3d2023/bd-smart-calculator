@@ -4,7 +4,7 @@ const read = (k, d) => { try { const v = localStorage.getItem(K(k)); return v ==
 const write = (k, v) => { try { localStorage.setItem(K(k), JSON.stringify(v)); return true; } catch { return false; } };
 
 export const DEFAULT_SETTINGS = {
-  lang: 'bn', theme: 'system', digits: 'auto', grouping: 'lakh', precision: 2, currency: 'BDT', angle: 'deg',
+  lang: 'bn', theme: 'light', digits: 'auto', grouping: 'lakh', precision: 2, currency: 'BDT', angle: 'deg',
   decimalSqFt: '435.6', kathaSqFt: '720', kathaPerBigha: '20', hijriAdjust: 0, haptics: true, sound: false,
   lock: false, pinHash: null, pinSalt: null,
 };

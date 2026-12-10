@@ -1,4 +1,4 @@
-# Bangladesh Smart Calculator (web) / বাংলাদেশ স্মার্ট ক্যালকুলেটর
+# Hisab One (web) / Hisab One
 
 84 calculators for land, Islamic inheritance (Faraiz), taka and banking, business, construction, dates, education, electricity and daily life, in Bangla and English. Works offline after the first visit and can be installed on a phone ("Add to Home screen").
 
