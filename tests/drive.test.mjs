@@ -56,3 +56,31 @@ test('nightly backup: next midnight and whether last night was missed', () => {
   assert.equal(drive.nightlyDue(new Date(2026, 11, 10, 23, 0).getTime(), now), true, 'last backup was yesterday');
   assert.equal(drive.nightlyDue(0, now), true);
 });
+
+test('redirect sign-in (iPhone, home-screen app) returns to the app page and asks only for the app folder', () => {
+  assert.equal(drive.redirectUri({ origin: 'https://hisab-one.web.app', pathname: '/index.html' }), 'https://hisab-one.web.app/');
+  assert.equal(drive.redirectUri({ origin: 'https://sadik3d2023.github.io', pathname: '/bd-smart-calculator/' }), 'https://sadik3d2023.github.io/bd-smart-calculator/');
+  const u = new URL(drive.authUrl('s1', 'https://hisab-one.web.app/'));
+  assert.equal(u.origin + u.pathname, 'https://accounts.google.com/o/oauth2/v2/auth');
+  assert.equal(u.searchParams.get('response_type'), 'token');
+  assert.equal(u.searchParams.get('scope'), drive.SCOPE);
+  assert.equal(u.searchParams.get('state'), 's1');
+  assert.equal(u.searchParams.get('redirect_uri'), 'https://hisab-one.web.app/');
+});
+
+test('redirect answer is accepted only with the matching state and the app-folder scope', () => {
+  const sc = encodeURIComponent(drive.SCOPE);
+  assert.equal(drive.parseRedirect('#/tool/basic', 's1'), null);
+  assert.deepEqual(drive.parseRedirect(`#state=s1&access_token=abc&expires_in=3599&scope=${sc}`, 's1'), { ok: true, token: 'abc', expires: 3599 });
+  assert.deepEqual(drive.parseRedirect(`#state=evil&access_token=abc&scope=${sc}`, 's1'), { error: 'STATE' });
+  assert.deepEqual(drive.parseRedirect(`#state=s1&access_token=abc&scope=email`, 's1'), { error: 'SCOPE' });
+  assert.deepEqual(drive.parseRedirect('#state=s1&error=access_denied', 's1'), { error: 'access_denied' });
+});
+
+test('iPhone, iPad and installed home-screen apps use the redirect sign-in; desktop browsers keep the pop-up', () => {
+  const win = (standalone) => ({ matchMedia: () => ({ matches: standalone }) });
+  assert.equal(drive.needsRedirect({ userAgent: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)' }, win(false)), true);
+  assert.equal(drive.needsRedirect({ userAgent: 'Mozilla/5.0 (Macintosh)', platform: 'MacIntel', maxTouchPoints: 5 }, win(false)), true);
+  assert.equal(drive.needsRedirect({ userAgent: 'Mozilla/5.0 (Linux; Android 14)' }, win(true)), true);
+  assert.equal(drive.needsRedirect({ userAgent: 'Mozilla/5.0 (Windows NT 10.0)', platform: 'Win32', maxTouchPoints: 0 }, win(false)), false);
+});

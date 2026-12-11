@@ -14,7 +14,7 @@ import * as drive from './drive.js';
 import { isEmpty } from './store.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.8.0';
+export const VERSION = '1.8.1';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -423,7 +423,12 @@ function route() {
 window.addEventListener('hashchange', route);
 applyLook(); route();
 // Daily online rates: refresh in the background; reopen an untouched calculator page so it shows the new values.
-if (unlocked) googleWelcome();
+if (drive.cameBackFromGoogle()) {
+  // Back from Google's sign-in page (iPhone/iPad and home-screen apps).
+  saveSettings({ googleOffered: true });
+  drive.finishRedirect().then(async () => { await afterSignIn(); drive.startNightly(); toast(tr(`Signed in as ${settings.driveName || settings.driveEmail}`, `${settings.driveName || settings.driveEmail} হিসেবে সাইন ইন হয়েছে`)); route(); },
+    (e) => toast(driveErr(e)));
+} else if (unlocked) googleWelcome();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') drive.autoBackup(); });
 drive.startNightly();
 { const before = lastSync(); syncRates().then(() => { if (lastSync() !== before && location.hash.startsWith('#/tool/') && !document.querySelector('.result-slot > *')) route(); }); }

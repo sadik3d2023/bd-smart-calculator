@@ -1,6 +1,6 @@
 {
   "name": "bangladesh-smart-calculator-web",
-  "version": "1.8.0",
+  "version": "1.8.1",
   "private": true,
   "description": "Hisab One — offline web app (no build step, no runtime dependencies)",
   "type": "module",

@@ -40,19 +40,80 @@ function loadGis() {
 /** Loads Google's script early (on screens that offer sign-in) so the window opens directly from the tap. */
 export const preload = () => { loadGis().catch(() => {}); };
 
-/** Opens Google's sign-in and permission window. Must be called from a tap. Resolves with {email, name}. */
+// iPhone/iPad browsers and apps added to the home screen often cannot hear back from Google's pop-up window,
+// so the sign-in would wait forever. There the whole page goes to Google and comes back instead (redirect).
+const STATE_KEY = 'bdsc.oauthState';
+export const redirectUri = (loc = location) => loc.origin + loc.pathname.replace(/index\.html$/, '');
+export function needsRedirect(nav = navigator, win = window) {
+  const ios = /iPad|iPhone|iPod/.test(nav.userAgent) || (nav.platform === 'MacIntel' && nav.maxTouchPoints > 1);
+  const standalone = nav.standalone === true || win.matchMedia?.('(display-mode: standalone)').matches;
+  return ios || !!standalone;
+}
+export function authUrl(state, uri = redirectUri()) {
+  const q = new URLSearchParams({ client_id: CLIENT_ID, redirect_uri: uri, response_type: 'token', scope: SCOPE,
+    include_granted_scopes: 'true', state, prompt: settings.driveEmail ? 'select_account' : 'consent' });
+  if (settings.driveEmail) q.set('login_hint', settings.driveEmail);
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + q;
+}
+/** Reads Google's answer from the address after a redirect sign-in. Returns {ok} / {error} / null (not a sign-in return). */
+export function parseRedirect(hash, expectedState) {
+  if (!hash || !/[#&](access_token|error)=/.test(hash)) return null;
+  const p = new URLSearchParams(hash.replace(/^#/, ''));
+  if (!expectedState || p.get('state') !== expectedState) return { error: 'STATE' };
+  if (p.get('error')) return { error: p.get('error') };
+  if (!(p.get('scope') || '').split(' ').includes(SCOPE)) return { error: 'SCOPE' };
+  return { ok: true, token: p.get('access_token'), expires: Number(p.get('expires_in')) || 3600 };
+}
+let redirectResult = null;
+try {
+  const expected = localStorage.getItem(STATE_KEY);
+  redirectResult = parseRedirect(location.hash, expected);
+  if (redirectResult) {
+    localStorage.removeItem(STATE_KEY);
+    history.replaceState(null, '', location.pathname + location.search); // drop the token from the address bar
+    if (redirectResult.ok) saveToken(redirectResult.token, redirectResult.expires);
+  }
+} catch { /* storage blocked */ }
+/** True when the page has just come back from Google's sign-in. */
+export const cameBackFromGoogle = () => !!redirectResult;
+/** Finishes a redirect sign-in. Resolves with {email, name}; throws DriveError(-1) if it was cancelled. */
+export async function finishRedirect() {
+  const r = redirectResult; redirectResult = null;
+  if (!r?.ok) throw new DriveError(-1, r?.error || 'CANCELLED');
+  return saveAccount();
+}
+
+/** Opens Google's sign-in and permission window. Must be called from a tap. Resolves with {email, name}.
+ *  On iPhone/iPad and home-screen apps the page goes to Google instead, and this promise never settles:
+ *  the result arrives through finishRedirect() when the page comes back. */
 export async function signIn() {
+  if (needsRedirect()) {
+    const state = crypto.getRandomValues(new Uint32Array(4)).join('-');
+    localStorage.setItem(STATE_KEY, state);
+    location.assign(authUrl(state));
+    return new Promise(() => {});
+  }
   await loadGis();
   const t = await new Promise((res, rej) => {
+    let done = false;
+    const finish = (f) => (v) => { if (done) return; done = true; window.removeEventListener('focus', onFocus); f(v); };
+    const ok = finish(res), fail = finish(rej);
+    // Some browsers never report a closed pop-up: once this window has focus again and Google stays silent, stop waiting.
+    const onFocus = () => setTimeout(() => fail(new DriveError(-1, 'CLOSED')), 4000);
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: CLIENT_ID, scope: SCOPE, hint: settings.driveEmail || undefined,
-      callback: (r) => (r.error ? rej(new DriveError(-1, r.error)) : res(r)),
-      error_callback: (e) => rej(new DriveError(-1, e?.type || 'CANCELLED')),
+      callback: (r) => (r.error ? fail(new DriveError(-1, r.error)) : ok(r)),
+      error_callback: (e) => fail(new DriveError(-1, e?.type || 'CANCELLED')),
     });
     client.requestAccessToken({ prompt: settings.driveEmail ? '' : 'consent' });
+    setTimeout(() => window.addEventListener('focus', onFocus), 500);
   });
   if (!window.google.accounts.oauth2.hasGrantedAllScopes(t, SCOPE)) throw new DriveError(-1, 'SCOPE');
   saveToken(t.access_token, Number(t.expires_in));
+  return saveAccount();
+}
+
+async function saveAccount() {
   const me = await call('GET', `${API}/drive/v3/about?fields=${encodeURIComponent('user(displayName,emailAddress)')}`);
   const email = me?.user?.emailAddress; if (!email) throw new DriveError(0, 'NO_USER');
   saveSettings({ driveEmail: email, driveName: me.user.displayName || null });
