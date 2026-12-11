@@ -1,6 +1,6 @@
 # Hisab One (web) / Hisab One
 
-84 calculators for land, Islamic inheritance (Faraiz), taka and banking, business, construction, dates, education, electricity and daily life, in Bangla and English. Works offline after the first visit and can be installed on a phone ("Add to Home screen").
+90 calculators and tools for land (including registration cost), Islamic inheritance (Faraiz), taka and banking (zakat, gold, bKash charge), business (with a customer due book), construction, dates, education, electricity and daily life, in Bangla and English. Works offline after the first visit and can be installed on a phone ("Add to Home screen").
 
 **Live:** https://sadik3d2023.github.io/bd-smart-calculator/
 

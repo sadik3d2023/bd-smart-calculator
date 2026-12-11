@@ -1,14 +1,16 @@
 // App shell: navigation, pages, settings, lock screen.
 import { h, clear, toast, dialog, confirmDialog, download } from './ui/dom.js';
 import { tr, trL, fmt } from './ui/ctx.js';
-import { settings, saveSettings, onSettings, history, favorites, recent, makeBackup, restoreBackup, hashPin, DEFAULT_SETTINGS } from './store.js';
+import { settings, saveSettings, onSettings, history, favorites, recent, tracker, khata, makeBackup, restoreBackup, hashPin, DEFAULT_SETTINGS } from './store.js';
 import { TOOLS, TOOL_MAP, CATEGORIES, byCategory, category, searchTools } from './tools/registry.js';
 import { formTool } from './ui/form.js';
 import { CUSTOM, smartScreen } from './ui/custom.js';
 import { resultCard } from './ui/result.js';
 import { reportText } from './export.js';
+import { khataBalance } from './engine/khata.js';
+import { D } from './engine/core.js';
 
-export const VERSION = '1.3.1';
+export const VERSION = '1.4.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -24,7 +26,7 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook)
 onSettings(() => { applyLook(); renderNav(); });
 
 // ── Navigation ──
-const NAV = [['#/', '🏠', 'Home', 'হোম'], ['#/all', '🧮', 'Calculators', 'ক্যালকুলেটর'], ['#/history', '🕘', 'History', 'ইতিহাস'], ['#/fav', '⭐', 'Favorites', 'প্রিয়'], ['#/settings', '⚙️', 'Settings', 'সেটিংস']];
+const NAV = [['#/', '🏠', 'Home', 'হোম'], ['#/all', '🧮', 'Calculators', 'ক্যালকুলেটর'], ['#/history', '🕘', 'History', 'ইতিহাস'], ['#/khata', '📒', 'Books', 'খাতা'], ['#/settings', '⚙️', 'Settings', 'সেটিংস']];
 function renderNav() {
   clear(nav);
   const cur = location.hash.split('?')[0] || '#/';
@@ -48,6 +50,22 @@ const greeting = () => { const hr = new Date().getHours(); return hr >= 5 && hr 
 const catCard = (c) => h('a', { class: 'cat-card glass', href: '#/cat/' + c.id, style: { '--c': c.color } },
   h('span', { class: 'cat-top' }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('span', { class: 'cat-count' }, fmt().int(byCategory(c.id).length))),
   h('strong', {}, trL(c.title)), h('small', {}, trL(c.desc)));
+
+// ── iPhone/iPad: Safari has no install prompt, so show the "Add to Home Screen" steps once until dismissed ──
+const isIOS = () => /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
+function iosInstallHint() {
+  if (!isIOS() || standalone() || localStorage.getItem('bdsc.iosHintDismissed')) return null;
+  const box = h('aside', { class: 'ios-hint glass', role: 'note' },
+    h('button', { class: 'icon-btn close', 'aria-label': tr('Close', 'বন্ধ করুন'), onclick: () => { localStorage.setItem('bdsc.iosHintDismissed', '1'); box.remove(); } }, '✕'),
+    h('h3', {}, '📲 ', tr('Install Hisab One on your iPhone', 'আইফোনে Hisab One ইনস্টল করুন')),
+    h('ol', {},
+      h('li', {}, tr('Open this page in Safari.', 'এই পেজটি Safari-তে খুলুন।')),
+      h('li', {}, tr('Tap the Share button (square with an arrow ⬆︎).', 'শেয়ার বাটন (তীর চিহ্নসহ বাক্স ⬆︎) চাপুন।')),
+      h('li', {}, tr('Choose "Add to Home Screen", then tap "Add".', '"Add to Home Screen" (হোম স্ক্রিনে যোগ করুন) বেছে নিয়ে "Add" চাপুন।')),
+      h('li', {}, tr('Open it from the new icon: it runs full screen and works offline.', 'নতুন আইকন থেকে খুলুন: পুরো স্ক্রিনে চলবে, ইন্টারনেট ছাড়াও কাজ করবে।'))));
+  return box;
+}
 function home() {
   clear(main); document.onkeydown = null;
   const relang = () => { saveSettings({ lang: settings.lang === 'bn' ? 'en' : 'bn' }); route(); };
@@ -68,6 +86,7 @@ function home() {
       oninput: (e) => { const q = e.target.value; clear(results); const r = searchTools(q); results.append(...r.slice(0, 8).map(toolCard)); sections.hidden = !!q.trim(); if (q.trim()) results.appendChild(h('button', { class: 'chip ask-chip', onclick: () => { location.hash = '#/tool/smart?q=' + encodeURIComponent(q.trim()); } }, '✨ ', tr('Ask: ', 'জিজ্ঞাসা: '), q.trim())); } }),
     h('button', { class: 'btn primary dash-go', 'aria-label': tr('Calculate', 'হিসাব করুন') }, '→'));
   body.append(search, results, sections);
+  const hint = iosInstallHint(); if (hint) sections.append(hint);
   sections.append(h('h2', {}, tr('Quick access', 'দ্রুত ব্যবহার')),
     h('div', { class: 'quick-grid' }, QUICK.map(([id, en, bn]) => { const t = TOOL_MAP.get(id); return h('a', { class: 'quick-tile glass', href: '#/tool/' + id, style: { '--c': category(t.cat).color } }, h('span', { class: 'tool-icon', 'aria-hidden': 'true' }, t.icon), h('strong', {}, tr(en, bn))); })));
   const extra = h('div', { class: 'cat-grid cat-more', hidden: true }, CATEGORIES.slice(6).map(catCard));
@@ -75,7 +94,8 @@ function home() {
   sections.append(h('div', { class: 'sec-head' }, h('h2', {}, tr('Categories', 'বিভাগসমূহ')), h('a', { class: 'link', href: '#/all' }, tr('All calculators', 'সব ক্যালকুলেটর'))),
     h('div', { class: 'cat-grid' }, CATEGORIES.slice(0, 6).map(catCard)), extra, h('div', { class: 'more-wrap' }, toggle));
   const favs = favorites.all().map((id) => TOOL_MAP.get(id)).filter(Boolean), rec = recent.all().map((id) => TOOL_MAP.get(id)).filter(Boolean);
-  if (favs.length) sections.append(h('h2', {}, tr('Favorites', 'প্রিয়')), h('div', { class: 'tool-grid' }, favs.slice(0, 6).map(toolCard)));
+  if (favs.length) sections.append(h('div', { class: 'sec-head' }, h('h2', {}, tr('Favorites', 'প্রিয়')), h('a', { class: 'link', href: '#/fav' }, tr('See all', 'সব দেখুন'))), h('div', { class: 'tool-grid' }, favs.slice(0, 6).map(toolCard)));
+  else sections.append(h('div', { class: 'sec-head' }, h('h2', {}, tr('Favorites', 'প্রিয়')), h('a', { class: 'link', href: '#/fav' }, tr('Open', 'খুলুন'))), h('p', { class: 'muted' }, tr('Tap ☆ on any calculator to add it here.', 'যেকোনো ক্যালকুলেটরে ☆ চাপলে এখানে যোগ হবে।')));
   if (rec.length) sections.append(h('h2', {}, tr('Recently used', 'সম্প্রতি ব্যবহৃত')), h('div', { class: 'tool-grid' }, rec.slice(0, 6).map(toolCard)));
 }
 function all() {
@@ -137,9 +157,29 @@ function historyPage() {
   draw();
 }
 function favPage() {
-  const body = page(tr('Favorites', 'প্রিয়'));
+  const body = page(tr('Favorites', 'প্রিয়'), { back: true });
   const favs = favorites.all().map((id) => TOOL_MAP.get(id)).filter(Boolean);
   body.appendChild(favs.length ? h('div', { class: 'tool-grid' }, favs.map(toolCard)) : h('p', { class: 'muted' }, tr('Tap ☆ on any calculator to add it here.', 'যেকোনো ক্যালকুলেটরে ☆ চাপলে এখানে যোগ হবে।')));
+}
+
+// ── Books tab: income-expense book and customer due book, with live summaries ──
+function khataPage() {
+  const body = page(tr('My books', 'আমার খাতা')), f = fmt();
+  const month = new Date().toISOString().slice(0, 7);
+  const mList = tracker.all().filter((e) => e.date.startsWith(month));
+  const s = (t) => mList.filter((e) => e.type === t).reduce((a, e) => a.plus(e.amount), D(0));
+  const bal = s('income').minus(s('expense'));
+  const txns = khata.txns(), cs = khata.customers();
+  const bals = cs.map((c) => khataBalance(txns.filter((x) => x.customerId === c.id)));
+  const due = bals.reduce((a, b) => (b.gt(0) ? a.plus(b) : a), D(0)), owing = bals.filter((b) => b.gt(0)).length;
+  const card = (id, label, value, cls, sub) => { const t = TOOL_MAP.get(id); return h('a', { class: 'hub-card glass', href: '#/tool/' + id, style: { '--c': category(t.cat).color } },
+    h('span', { class: 'tool-icon', 'aria-hidden': 'true' }, t.icon),
+    h('span', { class: 'tool-text' }, h('strong', {}, trL(t.title)), h('small', {}, trL(t.desc)), h('small', { class: 'hub-label' }, label), h('b', { class: 'hub-value ' + cls }, value), sub ? h('small', {}, sub) : null),
+    h('span', { class: 'hub-arrow', 'aria-hidden': 'true' }, '›')); };
+  body.append(h('div', { class: 'hub-list' },
+    card('finance_tracker', tr("This month's balance", 'এই মাসের ব্যালান্স'), f.money(bal), bal.lt(0) ? 'neg' : 'pos'),
+    card('baki_khata', tr('Total due from customers', 'কাস্টমারদের কাছে মোট বাকি'), f.money(due), 'neg', tr(`${owing} of ${cs.length} customers owe money`, `${f.int(cs.length)}জন কাস্টমারের মধ্যে ${f.int(owing)}জনের বাকি আছে`))),
+    h('p', { class: 'muted' }, tr('Due and EMI reminders with notifications are in the Android app.', 'নোটিফিকেশনসহ বকেয়া ও কিস্তির রিমাইন্ডার Android অ্যাপে আছে।')));
 }
 
 // ── Settings ──
@@ -151,7 +191,7 @@ function settingsPage() {
   const fileIn = h('input', { type: 'file', accept: 'application/json,.json', hidden: true, onchange: async (e) => {
     const file = e.target.files[0]; e.target.value = ''; if (!file) return;
     if (file.size > 20e6) return toast(tr('File is too large', 'ফাইল অনেক বড়'));
-    if (!(await confirmDialog(tr('Restore backup?', 'ব্যাকআপ ফেরাবেন?'), tr('Your current history, favorites, entries and formulas will be replaced.', 'বর্তমান ইতিহাস, প্রিয়, এন্ট্রি ও সূত্র প্রতিস্থাপিত হবে।'), tr('Restore', 'ফেরান'), tr('Cancel', 'বাতিল'), true))) return;
+    if (!(await confirmDialog(tr('Restore backup?', 'ব্যাকআপ ফেরাবেন?'), tr('Your current history, favorites, entries, due book and formulas will be replaced.', 'বর্তমান ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র প্রতিস্থাপিত হবে।'), tr('Restore', 'ফেরান'), tr('Cancel', 'বাতিল'), true))) return;
     try { const n = await restoreBackup(await file.text()); toast(tr(`Restored ${n} calculations`, `${fmt().int(n)}টি হিসাব ফেরানো হয়েছে`)); settingsPage(); }
     catch (err) { toast({ CHECKSUM: tr('Backup is damaged (checksum mismatch)', 'ব্যাকআপ ক্ষতিগ্রস্ত (চেকসাম মেলেনি)') }[err.message] || tr('This is not a valid backup file', 'এটি সঠিক ব্যাকআপ ফাইল নয়')); }
   } });
@@ -196,7 +236,7 @@ function pinSetup() {
 function privacy() {
   const body = page(tr('Privacy policy', 'গোপনীয়তা নীতি'), { back: true });
   const P = [
-    ['All calculations run in your browser. Inputs, history, favorites, entries and formulas are stored only in this browser\'s local storage.', 'সব হিসাব আপনার ব্রাউজারেই হয়। ইনপুট, ইতিহাস, প্রিয়, এন্ট্রি ও সূত্র শুধু এই ব্রাউজারের লোকাল স্টোরেজে থাকে।'],
+    ['All calculations run in your browser. Inputs, history, favorites, entries, the due book and formulas are stored only in this browser\'s local storage.', 'সব হিসাব আপনার ব্রাউজারেই হয়। ইনপুট, ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র শুধু এই ব্রাউজারের লোকাল স্টোরেজে থাকে।'],
     ['The app has no account, no analytics, no ads and no tracking. Nothing is uploaded.', 'অ্যাপে কোনো অ্যাকাউন্ট, অ্যানালিটিক্স, বিজ্ঞাপন বা ট্র্যাকিং নেই। কিছুই আপলোড হয় না।'],
     ['Network is used only when you tap "Refresh rates" in the Currency Converter (request to open.er-api.com, which sees your IP address like any website).', 'নেটওয়ার্ক শুধু মুদ্রা রূপান্তরে "হার রিফ্রেশ" চাপলে ব্যবহৃত হয় (open.er-api.com এ অনুরোধ যায়, যা অন্য যেকোনো ওয়েবসাইটের মতো আপনার আইপি ঠিকানা দেখে)।'],
     ['Voice input uses your browser\'s speech recognition, which may send audio to the browser vendor\'s service. It only starts when you tap the microphone.', 'ভয়েস ইনপুট আপনার ব্রাউজারের স্পিচ রিকগনিশন ব্যবহার করে, যা ব্রাউজার নির্মাতার সেবায় অডিও পাঠাতে পারে। মাইক্রোফোন চাপলেই কেবল চালু হয়।'],
@@ -245,6 +285,7 @@ function route() {
     else if (parts[0] === 'tool') toolPage(parts[1], params);
     else if (parts[0] === 'history') historyPage();
     else if (parts[0] === 'fav') favPage();
+    else if (parts[0] === 'khata') khataPage();
     else if (parts[0] === 'settings') settingsPage();
     else if (parts[0] === 'privacy') privacy();
     else notFound();

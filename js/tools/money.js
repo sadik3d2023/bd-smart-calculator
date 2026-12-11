@@ -290,5 +290,62 @@ export const moneyTools = () => [
       'ডিফল্ট ১১.৮৩% জুলাই–ডিসেম্বর ২০২৬-এর জন্য প্রকাশিত ৫ বছর মেয়াদি সঞ্চয়পত্রের হার (৭.৫ লাখ টাকা পর্যন্ত); অন্য স্কিম ও উচ্চ স্ল্যাবে হার সামান্য ভিন্ন, এবং প্রতি ছয় মাসে হার পুনর্নির্ধারণ হয়। উৎসে কর ১০% জুন ২০২৬-এ প্রকাশিত অর্থ বিল ২০২৬ অনুযায়ী। মেয়াদের আগে ভাঙালে কম হার পাবেন। জাতীয় সঞ্চয় অধিদপ্তরের ওয়েবসাইটে যাচাই করুন।');
   }, 'sanchayapatra savings certificate sonchoypotro paribar pensioner'),
 
+  tool('gold_price', 'money', L('Gold Price', 'স্বর্ণের দাম'), L('Bhori, ana, roti; making charge; selling old gold', 'ভরি, আনা, রতি; মজুরি; পুরনো স্বর্ণ বিক্রি'), '💍', [
+    choice('mode', 'Calculate', 'কী হিসাব', [opt('buy', 'Buying jewellery', 'গহনা কেনা'), opt('sell', 'Selling old gold', 'পুরনো স্বর্ণ বিক্রি')]),
+    choice('wu', 'Weight in', 'ওজনের একক', [opt('bhori', 'Bhori / ana / roti', 'ভরি / আনা / রতি'), opt('g', 'Grams', 'গ্রাম')]),
+    num('bhori', 'Bhori', 'ভরি', '0', { when: ['wu', ['bhori']] }),
+    num('ana', 'Ana (16 = 1 bhori)', 'আনা (১৬ আনা = ১ ভরি)', '0', { when: ['wu', ['bhori']] }),
+    num('roti', 'Roti (6 = 1 ana)', 'রতি (৬ রতি = ১ আনা)', '0', { when: ['wu', ['bhori']] }),
+    num('point', 'Point (10 = 1 roti)', 'পয়েন্ট (১০ পয়েন্ট = ১ রতি)', '0', { when: ['wu', ['bhori']] }),
+    num('grams', 'Weight', 'ওজন', '', { unit: L('g', 'গ্রাম'), when: ['wu', ['g']] }),
+    num('price', 'Price per bhori', 'প্রতি ভরির দাম', '', { unit: TK, hint: L("Today's BAJUS price for your carat (22K, 21K, 18K or traditional)", 'আপনার ক্যারেটের আজকের বাজুস দাম (২২, ২১, ১৮ ক্যারেট বা সনাতন)') }),
+    num('making', 'Making charge', 'মজুরি', '6', { unit: PCT, when: ['mode', ['buy']], hint: L('Differs by design and shop', 'ডিজাইন ও দোকানভেদে ভিন্ন') }),
+    num('vat', 'Extra VAT', 'অতিরিক্ত ভ্যাট', '0', { unit: PCT, when: ['mode', ['buy']], hint: L('BAJUS prices already include VAT', 'বাজুসের দামে ভ্যাট ধরা আছে') }),
+    num('ded', "Shop's deduction", 'দোকানের কর্তন', '10', { unit: PCT, when: ['mode', ['sell']], hint: L('Ask the shop; it varies', 'দোকানে জেনে নিন; ভিন্ন হয়') }),
+  ], (c, i, o) => {
+    const sell = i.choice('mode') === 'sell';
+    const w = i.choice('wu') === 'g' ? i.num('grams').div(M.GRAMS_PER_BHORI) : guard(() => M.goldBhori(i.num('bhori'), i.num('ana'), i.num('roti'), i.num('point')), 'ওজন সঠিক দিন');
+    const r = guard(() => M.gold(w, i.num('price'), sell ? 0 : i.num('making'), sell ? 0 : i.num('vat'), sell, sell ? i.num('ded') : 0), 'ওজন ও দাম শূন্যের বেশি দিন');
+    o.row(sell ? L('You will get', 'আপনি পাবেন') : L('Total price', 'মোট দাম'), c.fmt.money(r.total), r.total, true);
+    o.row(L('Weight', 'ওজন'), c.fmt.num(r.weightBhori, 4) + ' ' + (c.bn ? 'ভরি' : 'bhori') + ' = ' + c.fmt.num(r.grams, 3) + ' ' + (c.bn ? 'গ্রাম' : 'g'));
+    o.row(L('Gold value', 'স্বর্ণের মূল্য'), c.fmt.money(r.metal), r.metal);
+    if (sell) o.row(L("Shop's deduction", 'দোকানের কর্তন'), c.fmt.money(r.deduction), r.deduction);
+    else { o.row(L('Making charge', 'মজুরি'), c.fmt.money(r.making), r.making); if (r.vat.gt(0)) o.row(L('VAT', 'ভ্যাট'), c.fmt.money(r.vat), r.vat); }
+    o.step('1 bhori = 16 ana = 96 roti = 960 point = 11.664 g', '১ ভরি = ১৬ আনা = ৯৬ রতি = ৯৬০ পয়েন্ট = ১১.৬৬৪ গ্রাম');
+    o.note("Enter today's price yourself; BAJUS changes gold prices often (for example 22K was Tk 2,09,427 per bhori from 5 December 2026). Making charge and selling deduction differ by shop.",
+      'আজকের দাম নিজে লিখুন; বাজুস প্রায়ই দাম বদলায় (যেমন ৫ ডিসেম্বর ২০২৬ থেকে ২২ ক্যারেট প্রতি ভরি ২,০৯,৪২৭ টাকা)। মজুরি ও বিক্রির কর্তন দোকানভেদে ভিন্ন।');
+  }, 'gold sorno bhori ana roti jewellery gohona bajus'),
+
+  tool('land_registration', 'land', L('Land Registration Cost', 'জমি রেজিস্ট্রেশন খরচ'), L('Fee, stamp, local tax and source tax', 'ফি, স্ট্যাম্প, স্থানীয় কর ও উৎসে কর'), '📝', [
+    num('value', 'Deed value', 'দলিলমূল্য', '', { unit: TK }),
+    choice('area', 'Land location (source tax)', 'জমির এলাকা (উৎসে কর)', [
+      opt('city', 'City corporation or district town (6%)', 'সিটি কর্পোরেশন বা জেলা শহর (৬%)'), opt('pour', 'Other municipality (4%)', 'অন্যান্য পৌরসভা (৪%)'),
+      opt('upa', 'Upazila / union (2%)', 'উপজেলা / ইউনিয়ন (২%)'), opt('custom', 'Custom (e.g. Dhaka special mouza)', 'নিজস্ব (যেমন ঢাকার বিশেষ মৌজা)')], 'upa'),
+    num('src', 'Source tax', 'উৎসে কর', '8', { unit: PCT, when: ['area', ['custom']] }),
+    num('katha', 'Land size (katha)', 'জমির পরিমাণ (কাঠা)', '0', { when: ['area', ['custom']] }),
+    num('perKatha', 'Minimum source tax per katha', 'কাঠাপ্রতি ন্যূনতম উৎসে কর', '0', { unit: TK, when: ['area', ['custom']] }),
+    num('reg', 'Registration fee', 'রেজিস্ট্রেশন ফি', '1', { unit: PCT }),
+    num('stamp', 'Stamp duty', 'স্ট্যাম্প শুল্ক', '1.5', { unit: PCT }),
+    num('local', 'Local government tax', 'স্থানীয় সরকার কর', '3', { unit: PCT }),
+    num('fixed', 'Other fixed fees (e-fee, N/NN, copies)', 'অন্যান্য নির্দিষ্ট ফি (ই-ফি, এন/এনএন, নকল)', '0', { unit: TK }),
+  ], (c, i, o) => {
+    const area = i.choice('area');
+    const srcPct = { city: 6, pour: 4, upa: 2 }[area] ?? i.num('src');
+    const minSrc = area === 'custom' ? i.num('katha').times(i.num('perKatha')) : D(0);
+    const r = guard(() => M.landRegistration(i.num('value'), i.num('reg'), i.num('stamp'), i.num('local'), srcPct, minSrc, i.num('fixed')), 'দলিলমূল্য শূন্যের বেশি ও হার ০–১০০% দিন');
+    o.row(L('Total registration cost', 'মোট রেজিস্ট্রেশন খরচ'), c.fmt.money(r.total), r.total, true);
+    o.row(L('Registration fee', 'রেজিস্ট্রেশন ফি'), c.fmt.money(r.registrationFee), r.registrationFee);
+    o.row(L('Stamp duty', 'স্ট্যাম্প শুল্ক'), c.fmt.money(r.stampDuty), r.stampDuty);
+    o.row(L('Local government tax', 'স্থানীয় সরকার কর'), c.fmt.money(r.localTax), r.localTax);
+    o.row(L("Source tax (seller's advance income tax)", 'উৎসে কর (বিক্রেতার অগ্রিম আয়কর)'), c.fmt.money(r.sourceTax), r.sourceTax);
+    if (r.fixed.gt(0)) o.row(L('Other fees', 'অন্যান্য ফি'), c.fmt.money(r.fixed), r.fixed);
+    o.row(L('Share of deed value', 'দলিলমূল্যের শতাংশ'), c.fmt.pct(r.total.div(i.num('value')).times(100)));
+    o.chart(L('Cost breakdown', 'খরচের ভাগ'), 'donut', [[L('Registration fee', 'রেজিস্ট্রেশন ফি'), r.registrationFee], [L('Stamp duty', 'স্ট্যাম্প'), r.stampDuty], [L('Local tax', 'স্থানীয় কর'), r.localTax], [L('Source tax', 'উৎসে কর'), r.sourceTax], [L('Other fees', 'অন্যান্য ফি'), r.fixed]].filter(([, v]) => v.gt(0)));
+    o.note('Defaults: registration fee 1%, stamp duty 1.5%, local government tax 3%, and source tax by area (6% / 4% / 2%, Prothom Alo, October 2023). Some Dhaka mouzas use a fixed amount per katha when higher. Who pays the source tax is agreed between buyer and seller. Flats, gifts (heba) and family transfers have different rates. Check with the sub-registry office before paying.',
+      'ডিফল্ট: রেজিস্ট্রেশন ফি ১%, স্ট্যাম্প শুল্ক ১.৫%, স্থানীয় সরকার কর ৩%, আর এলাকাভেদে উৎসে কর (৬% / ৪% / ২%, প্রথম আলো, অক্টোবর ২০২৩)। ঢাকার কিছু মৌজায় কাঠাপ্রতি নির্দিষ্ট অঙ্ক বেশি হলে সেটাই প্রযোজ্য। উৎসে কর কে দেবেন তা ক্রেতা-বিক্রেতা ঠিক করেন। ফ্ল্যাট, হেবা ও পারিবারিক হস্তান্তরে হার ভিন্ন। টাকা দেওয়ার আগে সাব-রেজিস্ট্রি অফিসে যাচাই করুন।');
+  }, 'land registration dolil stamp registry cost jomi'),
+
+  tool('baki_khata', 'business', L('Customer Due Book', 'বাকির খাতা'), L('Dues by customer, reminders by WhatsApp/SMS', 'কাস্টমার অনুযায়ী বাকি, WhatsApp/SMS তাগাদা'), '📒', null, null, 'baki khata due customer credit tagada ledger'),
+
   tool('currency_convert', 'money', L('Currency Converter', 'মুদ্রা রূপান্তর'), L('Online rates with offline fallback', 'অনলাইন হার, অফলাইনে সর্বশেষ হার'), '💱', null, null, 'dollar usd exchange rate'),
 ];

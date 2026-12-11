@@ -49,3 +49,14 @@ test('Faraid tool: husband + 1 son + 1 daughter', () => {
   assert.ok(tbl.rows.some((r) => r[2] === '1/4'), JSON.stringify(tbl.rows));
   assert.ok(o.notes.length >= 2);
 });
+test('gold price: buying and selling', () => {
+  const buy = run(TOOL_MAP.get('gold_price'), { mode: 'buy', wu: 'bhori', bhori: '1', price: '100000', making: '6' });
+  assert.equal(buy.rows[0].num, '106000');
+  const sell = run(TOOL_MAP.get('gold_price'), { mode: 'sell', wu: 'bhori', ana: '8', price: '100000', ded: '10' });
+  assert.equal(sell.rows[0].num, '45000');
+});
+test('land registration: defaults and per-katha minimum', () => {
+  assert.equal(run(TOOL_MAP.get('land_registration'), { value: '1000000', area: 'upa' }).rows[0].num, '75000');
+  const m = run(TOOL_MAP.get('land_registration'), { value: '1000000', area: 'custom', src: '1', katha: '2', perKatha: '50000' });
+  assert.equal(m.rows.find((r) => r.en.startsWith('Source tax')).num, '100000');
+});

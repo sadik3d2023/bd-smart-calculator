@@ -1,7 +1,8 @@
 // Custom screens: keypad calculators, smart calculation, unit converter, currency, finance book, custom formulas.
 import { h, clear, toast, dialog, confirmDialog, vibrate } from './dom.js';
 import { tr, trL, ctx, fmt } from './ctx.js';
-import { settings, saveSettings, history, recent, tracker, formulas, rates } from '../store.js';
+import { settings, saveSettings, history, recent, tracker, formulas, rates, khata, toolState } from '../store.js';
+import { khataBalance, waNumber, reminderText } from '../engine/khata.js';
 import { evaluate, EvalError, toFraction, D, parseNumber } from '../engine/core.js';
 import { smartParse } from '../engine/smart.js';
 import { UNIT_CATEGORIES, UNITS, convertUnit, toISO, todayUTC } from '../engine/life.js';
@@ -233,6 +234,85 @@ export function financeTracker(t, root) {
   render();
 }
 
+// ── Customer due book (baki khata) ──
+export function bakiKhata(t, root) {
+  const f = fmt(); let openId = null, query = '';
+  const body = h('div', {});
+  const balOf = (id, txns) => khataBalance(txns.filter((x) => x.customerId === id));
+  function render() { clear(body); openId && khata.customers().some((c) => c.id === openId) ? detail() : list(); }
+  function list() {
+    const cs = khata.customers(), txns = khata.txns();
+    const withBal = cs.map((c) => ({ c, b: balOf(c.id, txns) }));
+    const total = withBal.reduce((a, x) => (x.b.gt(0) ? a.plus(x.b) : a), D(0)), owing = withBal.filter((x) => x.b.gt(0)).length;
+    const shown = withBal.sort((a, b) => b.b.comparedTo(a.b));
+    const items = h('ul', { class: 'entries khata-list' });
+    const fill = () => { clear(items); items.append(...shown.filter((x) => !query.trim() || x.c.name.toLowerCase().includes(query.trim().toLowerCase()) || (x.c.phone || '').includes(query.trim())).map(({ c, b }) => h('li', { class: 'entry' },
+      h('button', { class: 'link grow khata-row', onclick: () => { openId = c.id; render(); } }, h('strong', {}, c.name), c.phone ? h('small', { class: 'muted' }, ' ' + c.phone) : null),
+      h('span', { class: 'tag ' + (b.gt(0) ? 'neg' : 'pos') }, b.gt(0) ? tr('Due', 'বাকি') : b.lt(0) ? tr('Advance', 'অগ্রিম') : tr('Settled', 'পরিশোধিত')),
+      h('strong', {}, f.money(b.abs()))))); };
+    fill();
+    body.append(
+      h('dl', { class: 'rows' }, h('div', { class: 'row hl' }, h('dt', {}, tr('Total due from customers', 'কাস্টমারদের কাছে মোট বাকি')), h('dd', {}, f.money(total))),
+        h('div', { class: 'row' }, h('dt', {}, tr('Customers who owe', 'যাদের বাকি আছে')), h('dd', {}, tr(`${owing} of ${cs.length}`, `${f.int(cs.length)}জনের মধ্যে ${f.int(owing)}জন`)))),
+      h('div', { class: 'actions' }, h('input', { type: 'search', class: 'search', value: query, placeholder: tr('Search name or number', 'নাম বা নম্বর খুঁজুন'), 'aria-label': tr('Search', 'খুঁজুন'), oninput: (e) => { query = e.target.value; fill(); } }),
+        h('button', { class: 'btn primary', onclick: () => customerDialog(null) }, '+ ', tr('New customer', 'নতুন কাস্টমার'))),
+      cs.length ? items : h('p', { class: 'muted' }, tr('No customers yet. Add one to start.', 'এখনো কোনো কাস্টমার নেই। যোগ করে শুরু করুন।')));
+  }
+  function detail() {
+    const c = khata.customers().find((x) => x.id === openId), txns = khata.txns().filter((x) => x.customerId === c.id).sort((a, b) => (b.date + b.createdAt > a.date + a.createdAt ? 1 : -1));
+    const b = khataBalance(txns);
+    const msg = () => reminderText(c.name, f.money(b), (toolState.get('baki_khata') || {}).shop, settings.lang === 'bn');
+    const needShop = (go) => { if ((toolState.get('baki_khata') || {}).shop) return go(); shopDialog(go); };
+    const wa = waNumber(c.phone);
+    body.append(
+      h('div', { class: 'actions' }, h('button', { class: 'btn ghost small', onclick: () => { openId = null; render(); } }, '← ', tr('All customers', 'সব কাস্টমার')),
+        h('button', { class: 'icon-btn', 'aria-label': tr('Edit', 'সম্পাদনা'), onclick: () => customerDialog(c) }, '✎'),
+        h('button', { class: 'icon-btn', 'aria-label': tr('Delete', 'মুছুন'), onclick: async () => { if (await confirmDialog(tr('Delete customer?', 'কাস্টমার মুছবেন?'), tr(`${c.name} and all their entries will be deleted.`, `${c.name} ও তার সব এন্ট্রি মুছে যাবে।`), tr('Delete', 'মুছুন'), tr('Cancel', 'বাতিল'), true)) { khata.removeCustomer(c.id); openId = null; render(); } } }, '🗑')),
+      h('h2', {}, c.name, c.phone ? h('small', { class: 'muted' }, '  ' + c.phone) : null),
+      h('dl', { class: 'rows' }, h('div', { class: 'row hl' }, h('dt', {}, b.lt(0) ? tr('Advance', 'অগ্রিম') : tr('Due', 'বাকি')), h('dd', {}, f.money(b.abs())))),
+      b.gt(0) ? h('div', { class: 'actions' },
+        h('button', { class: 'btn', onclick: () => needShop(() => window.open('https://wa.me/' + (wa || '') + '?text=' + encodeURIComponent(msg()), '_blank', 'noopener')) }, '💬 WhatsApp'),
+        h('button', { class: 'btn', onclick: () => needShop(() => { location.href = 'sms:' + (c.phone || '').replace(/[^\d+]/g, '') + (/iP(hone|ad|od)/.test(navigator.userAgent) ? '&' : '?') + 'body=' + encodeURIComponent(msg()); }) }, '✉️ SMS'),
+        h('button', { class: 'btn ghost', onclick: () => needShop(async () => { try { if (navigator.share) await navigator.share({ text: msg() }); else { await navigator.clipboard.writeText(msg()); toast(tr('Message copied', 'মেসেজ কপি হয়েছে')); } } catch { /* cancelled */ } }) }, tr('Share', 'শেয়ার'))) : null,
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => txnDialog(c, 'credit') }, tr('Gave on credit', 'বাকি দিলাম')), h('button', { class: 'btn', onclick: () => txnDialog(c, 'payment') }, tr('Received payment', 'জমা পেলাম'))),
+      txns.length ? h('ul', { class: 'entries' }, txns.map((x) => h('li', { class: 'entry' },
+        h('span', { class: 'tag ' + (x.type === 'credit' ? 'neg' : 'pos') }, x.type === 'credit' ? tr('Credit', 'বাকি') : tr('Payment', 'জমা')),
+        h('span', { class: 'grow' }, f.digits(x.date), x.note ? ' · ' + x.note : ''), h('strong', {}, (x.type === 'credit' ? '+ ' : '− ') + f.money(x.amount)),
+        h('button', { class: 'icon-btn', 'aria-label': tr('Delete', 'মুছুন'), onclick: async () => { if (await confirmDialog(tr('Delete entry?', 'এন্ট্রি মুছবেন?'), f.money(x.amount), tr('Delete', 'মুছুন'), tr('Cancel', 'বাতিল'), true)) { khata.removeTxn(x.id); render(); } } }, '🗑')))) : h('p', { class: 'muted' }, tr('No entries yet.', 'এখনো কোনো এন্ট্রি নেই।')));
+  }
+  function customerDialog(c) {
+    const s = { name: c?.name || '', phone: c?.phone || '', note: c?.note || '' }; const err = h('p', { class: 'error' });
+    dialog(c ? tr('Edit customer', 'কাস্টমার সম্পাদনা') : tr('New customer', 'নতুন কাস্টমার'), h('div', { class: 'grid2' },
+      h('label', { class: 'field' }, tr('Customer name', 'কাস্টমারের নাম'), h('input', { maxlength: 60, value: s.name, oninput: (e) => { s.name = e.target.value; } })),
+      h('label', { class: 'field' }, tr('Mobile number', 'মোবাইল নম্বর'), h('input', { type: 'tel', maxlength: 20, value: s.phone, oninput: (e) => { s.phone = e.target.value; } })),
+      h('label', { class: 'field' }, tr('Note', 'নোট'), h('input', { maxlength: 120, value: s.note, oninput: (e) => { s.note = e.target.value; } })), err),
+    { actions: [{ label: tr('Cancel', 'বাতিল') }, { label: tr('Save', 'সংরক্ষণ'), primary: true, onClick: () => {
+      if (!s.name.trim()) { err.textContent = tr('Enter a name', 'নাম লিখুন'); return false; }
+      const e = khata.saveCustomer({ ...(c || {}), name: s.name.trim(), phone: s.phone.trim(), note: s.note.trim() }); openId = e.id; render();
+    } }] });
+  }
+  function txnDialog(c, type) {
+    const s = { amount: '', note: '', date: toISO(todayUTC()) }; const err = h('p', { class: 'error' });
+    dialog(type === 'credit' ? tr('Gave on credit', 'বাকি দিলাম') : tr('Received payment', 'জমা পেলাম'), h('div', { class: 'grid2' },
+      h('label', { class: 'field' }, tr('Amount (Tk)', 'পরিমাণ (টাকা)'), h('input', { inputmode: 'decimal', oninput: (e) => { s.amount = e.target.value; } })),
+      h('label', { class: 'field' }, type === 'credit' ? tr('Items (optional)', 'কী নিলেন (ঐচ্ছিক)') : tr('Note', 'নোট'), h('input', { maxlength: 120, oninput: (e) => { s.note = e.target.value; } })),
+      h('label', { class: 'field' }, tr('Date', 'তারিখ'), h('input', { type: 'date', value: s.date, onchange: (e) => { s.date = e.target.value; } })), err),
+    { actions: [{ label: tr('Cancel', 'বাতিল') }, { label: tr('Save', 'সংরক্ষণ'), primary: true, onClick: () => {
+      const a = parseNumber(s.amount);
+      if (!a || !a.gt(0) || a.gt('1e13')) { err.textContent = tr('Enter an amount above zero', 'শূন্যের বেশি পরিমাণ দিন'); return false; }
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(s.date)) { err.textContent = tr('Choose a date', 'তারিখ বেছে নিন'); return false; }
+      khata.addTxn({ customerId: c.id, type, amount: a.toFixed(), note: s.note.trim(), date: s.date }); render();
+    } }] });
+  }
+  function shopDialog(then) {
+    let name = ''; const err = h('p', { class: 'error' });
+    dialog(tr('Your shop name', 'আপনার দোকানের নাম'), h('div', {}, h('label', { class: 'field' }, tr('Shown in the reminder message', 'তাগাদা মেসেজে দেখাবে'), h('input', { maxlength: 60, oninput: (e) => { name = e.target.value; } })), err),
+      { actions: [{ label: tr('Cancel', 'বাতিল') }, { label: tr('Save', 'সংরক্ষণ'), primary: true, onClick: () => { if (!name.trim()) { err.textContent = tr('Enter a name', 'নাম লিখুন'); return false; } toolState.set('baki_khata', { shop: name.trim() }); then(); } }] });
+  }
+  root.appendChild(h('section', { class: 'card glass' }, body, h('p', { class: 'muted' }, tr('Entries are stored only in this browser. Use Settings → Backup to keep a copy.', 'এন্ট্রি শুধু এই ব্রাউজারে থাকে। কপি রাখতে সেটিংস → ব্যাকআপ ব্যবহার করুন।'))));
+  render();
+}
+
 // ── Custom formulas ──
 const VARS = /\[([^\[\]]{1,30})\]/g;
 export function customFormulas(t, root) {
@@ -277,4 +357,4 @@ export function customFormulas(t, root) {
   root.appendChild(h('section', { class: 'card glass' }, body)); list();
 }
 
-export const CUSTOM = { basic: (t, r) => keypad(t, r, false), scientific: (t, r) => keypad(t, r, true), smart: smartScreen, unit_converter: unitConverter, currency_convert: currencyScreen, finance_tracker: financeTracker, custom_formula: customFormulas };
+export const CUSTOM = { basic: (t, r) => keypad(t, r, false), scientific: (t, r) => keypad(t, r, true), smart: smartScreen, unit_converter: unitConverter, currency_convert: currencyScreen, finance_tracker: financeTracker, custom_formula: customFormulas, baki_khata: bakiKhata };

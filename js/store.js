@@ -1,4 +1,4 @@
-// Local storage for settings, history, favorites, tracker and formulas. Nothing leaves the device.
+// Local storage for settings, history, favorites, tracker, due book and formulas. Nothing leaves the device.
 const K = (k) => 'bdsc.' + k;
 const read = (k, d) => { try { const v = localStorage.getItem(K(k)); return v == null ? d : JSON.parse(v); } catch { return d; } };
 const write = (k, v) => { try { localStorage.setItem(K(k), JSON.stringify(v)); return true; } catch { return false; } };
@@ -51,6 +51,15 @@ export const formulas = {
   save(f) { const l = formulas.all().filter((x) => x.id !== f.id); l.unshift({ id: f.id || uid(), name: f.name, expr: f.expr }); write('formulas', l); },
   remove(id) { write('formulas', formulas.all().filter((e) => e.id !== id)); },
 };
+/** Customer due book: customers and their credit/payment entries. */
+export const khata = {
+  customers: () => read('khata.customers', []),
+  txns: () => read('khata.txns', []),
+  saveCustomer(c) { const l = khata.customers(); const i = l.findIndex((x) => x.id === c.id); const e = { createdAt: Date.now(), ...c, id: c.id || uid() }; if (i >= 0) l[i] = e; else l.unshift(e); write('khata.customers', l); return e; },
+  removeCustomer(id) { write('khata.customers', khata.customers().filter((c) => c.id !== id)); write('khata.txns', khata.txns().filter((t) => t.customerId !== id)); },
+  addTxn(t) { const l = khata.txns(); l.unshift({ id: uid(), createdAt: Date.now(), ...t }); write('khata.txns', l); },
+  removeTxn(id) { write('khata.txns', khata.txns().filter((t) => t.id !== id)); },
+};
 export const rates = { get: () => read('rates', null), set: (r) => write('rates', r) };
 
 // ── Backup / restore (JSON with SHA-256 checksum; PIN is never exported) ──
@@ -60,7 +69,7 @@ async function sha256(text) {
 }
 export async function makeBackup() {
   const { pinHash, pinSalt, lock, ...safeSettings } = settings;
-  const data = { settings: safeSettings, history: history.all(), favorites: favorites.all(), tracker: tracker.all(), formulas: formulas.all() };
+  const data = { settings: safeSettings, history: history.all(), favorites: favorites.all(), tracker: tracker.all(), formulas: formulas.all(), customers: khata.customers(), customerTxns: khata.txns() };
   const payload = JSON.stringify(data);
   return JSON.stringify({ app: 'bangladesh-smart-calculator-web', format: 1, created: new Date().toISOString(), sha256: await sha256(payload), data: payload }, null, 1);
 }
@@ -74,6 +83,7 @@ export async function restoreBackup(text) {
   saveSettings({ ...DEFAULT_SETTINGS, ...(d.settings || {}), ...keep });
   write('history', d.history.slice(0, MAX_HISTORY)); write('favorites', d.favorites || []);
   write('tracker', d.tracker || []); write('formulas', d.formulas || []);
+  write('khata.customers', d.customers || []); write('khata.txns', d.customerTxns || []);
   return d.history.length;
 }
 

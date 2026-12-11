@@ -191,4 +191,27 @@ export function savingsCertificate(principal, rate, years, perYear, taxRate) {
   const n = perYear <= 0 ? 1 : perYear * years;
   return { grossProfit: money(gross), tax: money(tax), netProfit: money(net), payments: n, perPaymentGross: money(gross.div(n)), perPaymentNet: money(net.div(n)), maturity: money(D(principal).plus(net)) };
 }
+// ---------- Gold (traditional Bangladeshi weights): 1 bhori = 16 ana = 96 roti = 960 point = 11.664 g ----------
+export function goldBhori(bhori, ana, roti, point) {
+  if ([bhori, ana, roti, point].some((x) => D(x).isNeg())) throw new Error('Weight cannot be negative');
+  return D(bhori).plus(D(ana).div(16)).plus(D(roti).div(96)).plus(D(point).div(960));
+}
+/** Buying: metal + making (% of metal) + VAT (% of metal + making). Selling old gold: metal − shop deduction (%). */
+export function gold(weightBhori, pricePerBhori, makingPct, vatPct, selling, deductionPct) {
+  if (!D(weightBhori).gt(0)) throw new Error('Weight must be greater than zero');
+  if (!D(pricePerBhori).gt(0)) throw new Error('Price must be greater than zero');
+  if ([makingPct, vatPct, deductionPct].some((x) => D(x).isNeg() || D(x).gt(100))) throw new Error('Percent must be between 0 and 100');
+  const metal = D(weightBhori).times(pricePerBhori), grams = D(weightBhori).times(GRAMS_PER_BHORI).toDecimalPlaces(3, Decimal.ROUND_HALF_UP), w = p4(weightBhori);
+  if (selling) { const d = metal.times(pct(deductionPct)); return { weightBhori: w, grams, metal: money(metal), making: money(0), vat: money(0), deduction: money(d), total: money(metal.minus(d)) }; }
+  const making = metal.times(pct(makingPct)), vat = metal.plus(making).times(pct(vatPct));
+  return { weightBhori: w, grams, metal: money(metal), making: money(making), vat: money(vat), deduction: money(0), total: money(metal.plus(making).plus(vat)) };
+}
+// ---------- Land registration cost: each part a % of deed value; source-tax minimum applies when higher ----------
+export function landRegistration(deedValue, regPct, stampPct, localPct, sourcePct, sourceTaxMinimum, fixedFees) {
+  if (!D(deedValue).gt(0)) throw new Error('Deed value must be greater than zero');
+  if ([regPct, stampPct, localPct, sourcePct].some((x) => D(x).isNeg() || D(x).gt(100))) throw new Error('Percent must be between 0 and 100');
+  if (D(sourceTaxMinimum).isNeg() || D(fixedFees).isNeg()) throw new Error('Amounts cannot be negative');
+  const v = D(deedValue), r = v.times(pct(regPct)), st = v.times(pct(stampPct)), l = v.times(pct(localPct)), src = Decimal.max(v.times(pct(sourcePct)), sourceTaxMinimum);
+  return { registrationFee: money(r), stampDuty: money(st), localTax: money(l), sourceTax: money(src), fixed: money(fixedFees), total: money(r.plus(st).plus(l).plus(src).plus(fixedFees)) };
+}
 export { money, sum };

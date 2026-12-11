@@ -277,3 +277,17 @@ input:focus, select:focus, textarea:focus { background: var(--field); box-shadow
 .line-axis { display: flex; justify-content: space-between; font-size: .75rem; color: var(--muted, #64748B); margin-top: 4px; }
 :root { --track: #eef2f7; --grid: #e2e8f0; }
 [data-theme='dark'] { --track: #1c2338; --grid: #263049; }
+
+/* 1.4.0: Books tab hub and iPhone install guide */
+.hub-list { display: grid; gap: 12px; }
+.hub-card { display: flex; gap: 14px; align-items: center; padding: 16px; border-radius: 18px; text-decoration: none; color: inherit; }
+.hub-card .tool-text { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.hub-card .hub-label { margin-top: 6px; }
+.hub-card .hub-value { font-size: 1.15rem; }
+.hub-value.neg { color: var(--err); } .hub-value.pos { color: var(--ok); }
+.hub-arrow { font-size: 1.6rem; color: var(--muted, #64748b); }
+.khata-row { text-align: left; }
+.ios-hint { position: relative; padding: 14px 44px 14px 16px; border-radius: 18px; margin: 12px 0; }
+.ios-hint h3 { margin: 0 0 6px; font-size: 1rem; }
+.ios-hint ol { margin: 0; padding-left: 20px; line-height: 1.7; }
+.ios-hint .close { position: absolute; top: 8px; right: 8px; }
