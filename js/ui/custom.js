@@ -58,7 +58,7 @@ export function keypad(t, root, scientific) {
   const label = (k) => ({ 'sqrt(': '√', 'asin(': 'sin⁻¹', 'acos(': 'cos⁻¹', 'atan(': 'tan⁻¹', '^2': 'x²', '^': 'xʸ', ' mod ': 'mod', 'abs(': '|x|' }[k] || (k.length > 1 ? k.replace('(', '') : k)).replace(/[0-9]/g, (d) => (f.bangla && /^[0-9]+$/.test(k) ? f.digits(d) : d));
   const grid = (keys, cls) => h('div', { class: 'keys ' + cls }, keys.flat().map((k) => h('button', { class: 'key' + (/^[0-9.]+$|^00$/.test(k) ? ' num' : k === '=' ? ' eq' : /[+−×÷^%]/.test(k) ? ' op' : ''), onclick: () => press(k) }, label(k))));
   root.appendChild(h('div', { class: 'two-pane' },
-    h('section', { class: 'card glass calc' }, h('div', { class: 'calc-top' }, modeBtn, fracBtn, memEl), display, out, scientific ? grid(sciKeys, 'sci') : null, grid(basicKeys, 'basic')),
+    h('section', { class: 'card glass calc' }, h('div', { class: 'calc-display' }, h('div', { class: 'calc-top' }, modeBtn, fracBtn, memEl), display, out), scientific ? grid(sciKeys, 'sci') : null, grid(basicKeys, 'basic')),
     h('section', { class: 'card glass' }, h('h2', {}, tr('Tape', 'হিসাবের খাতা')), tapeEl, h('p', { class: 'muted' }, tr('Each = is saved in History. Tap a line to reuse its answer.', 'প্রতিটি = ইতিহাসে সংরক্ষিত হয়। উত্তর আবার ব্যবহার করতে লাইনে চাপুন।')))));
   document.onkeydown = (e) => { if (document.activeElement === display || e.target.closest?.('input,select,textarea')) return; const m = { Enter: '=', Backspace: '⌫', Escape: 'AC', '*': '×', '/': '÷', '-': '−' }; const k = m[e.key] || (/^[0-9.+()%^]$/.test(e.key) ? e.key : null); if (k) { e.preventDefault(); press(k); } };
   upd();

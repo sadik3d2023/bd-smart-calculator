@@ -8,7 +8,7 @@ import { CUSTOM, smartScreen } from './ui/custom.js';
 import { resultCard } from './ui/result.js';
 import { reportText } from './export.js';
 
-export const VERSION = '1.1.1';
+export const VERSION = '1.2.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -17,7 +17,7 @@ function applyLook() {
   const dark = settings.theme === 'dark' || (settings.theme === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   document.documentElement.lang = settings.lang === 'bn' ? 'bn' : 'en';
-  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b1220' : '#eef4f1');
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', dark ? '#0b1020' : '#f6f7fb');
   document.title = 'Hisab One · ' + tr('All your calculations in one place', 'সব হিসাব এক জায়গায়');
 }
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyLook);
@@ -43,30 +43,40 @@ function page(title, { back = false, extra = null } = {}) {
 const toolCard = (t) => h('a', { class: 'tool-card glass', href: '#/tool/' + t.id, style: { '--c': category(t.cat).color } }, h('span', { class: 'tool-icon', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'tool-text' }, h('strong', {}, trL(t.title)), h('small', {}, trL(t.desc))));
 const searchBox = (onq) => h('input', { type: 'search', class: 'search', placeholder: tr('Search calculators (e.g. land, EMI, GPA)', 'ক্যালকুলেটর খুঁজুন (যেমন: জমি, কিস্তি, জিপিএ)'), 'aria-label': tr('Search', 'খুঁজুন'), oninput: (e) => onq(e.target.value) });
 
-const L2 = (en, bn) => tr(en, bn);
+const QUICK = [['basic', 'Calculator', 'ক্যালকুলেটর'], ['land_convert', 'Land', 'জমির হিসাব'], ['currency_convert', 'Currency', 'মুদ্রা'], ['unit_converter', 'Units', 'একক রূপান্তর']];
+const greeting = () => { const hr = new Date().getHours(); return hr >= 5 && hr < 12 ? tr('Good morning', 'শুভ সকাল') : hr < 17 && hr >= 12 ? tr('Good afternoon', 'শুভ অপরাহ্ন') : hr < 21 && hr >= 17 ? tr('Good evening', 'শুভ সন্ধ্যা') : tr('Good night', 'শুভ রাত্রি'); };
+const catCard = (c) => h('a', { class: 'cat-card glass', href: '#/cat/' + c.id, style: { '--c': c.color } },
+  h('span', { class: 'cat-top' }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('span', { class: 'cat-count' }, fmt().int(byCategory(c.id).length))),
+  h('strong', {}, trL(c.title)), h('small', {}, trL(c.desc)));
 function home() {
-  const body = page('Hisab One');
+  clear(main); document.onkeydown = null;
+  const relang = () => { saveSettings({ lang: settings.lang === 'bn' ? 'en' : 'bn' }); route(); };
+  const retheme = () => { saveSettings({ theme: settings.theme === 'dark' ? 'light' : 'dark' }); route(); };
+  main.appendChild(h('header', { class: 'dash-head' },
+    h('img', { class: 'dash-logo', src: 'icons/logo.png', alt: '', width: 48, height: 48 }),
+    h('div', { class: 'dash-title' }, h('h1', {}, 'Hisab One'), h('p', {}, greeting() + ' · ' + tr('All your calculations in one place', 'সব হিসাব এক জায়গায়'))),
+    h('button', { class: 'round-btn', onclick: relang, 'aria-label': tr('Language', 'ভাষা') }, settings.lang === 'bn' ? 'EN' : 'বাং'),
+    h('button', { class: 'round-btn', onclick: retheme, 'aria-label': tr('Theme', 'থিম') }, document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙'),
+    h('a', { class: 'round-btn', href: '#/settings', 'aria-label': tr('Settings', 'সেটিংস') }, '⚙️')));
+  const body = h('div', { class: 'page-body' }); main.appendChild(body);
+  main.focus({ preventScroll: true }); window.scrollTo(0, 0);
   const results = h('div', { class: 'tool-grid' });
   const sections = h('div', {});
-  const FEATURED = [['family', L2('Income-expense book, budget, shared costs, loans', 'আয়-ব্যয়ের খাতা, বাজেট, খরচ ভাগাভাগি, ধার')], ['business', L2('Sales, profit, receivable-payable, stock', 'বিক্রয়, লাভ, পাওনা-দেনা, মজুদ')], ['money', L2('EMI, DPS, interest, VAT, tax, currency', 'কিস্তি, ডিপিএস, সুদ, ভ্যাট, আয়কর, মুদ্রা')]];
-  const featured = h('div', { class: 'featured' }, FEATURED.map(([id, sub]) => { const c = category(id); return h('a', { class: 'feat-card glass', href: '#/cat/' + id, style: { '--c': c.color } }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('span', { class: 'tool-text' }, h('strong', {}, trL(c.title)), h('small', {}, sub), h('small', { class: 'feat-count' }, fmt().int(byCategory(id).length) + ' ' + tr('calculators', 'টি ক্যালকুলেটর'))), h('span', { class: 'feat-arrow', 'aria-hidden': 'true' }, '→')); }));
-  body.append(h('h2', {}, tr('Main sections', 'প্রধান হিসাব')), featured, h('section', { class: 'hero' },
-      h('div', { class: 'hero-text' },
-        h('p', { class: 'hero-kicker' }, tr('All your calculations in one place', 'সব হিসাব এক জায়গায়')),
-        h('p', { class: 'hero-sub' }, tr('84 calculators for land, inheritance, money, business and daily life. Works offline.', 'জমি, উত্তরাধিকার, টাকা, ব্যবসা ও দৈনন্দিন কাজের ৮৪টি ক্যালকুলেটর। অফলাইনেও চলে।')),
-        h('div', { class: 'hero-actions' },
-          h('a', { class: 'btn hero-btn', href: '#/tool/basic' }, tr('Calculator', 'ক্যালকুলেটর')),
-          h('a', { class: 'btn hero-btn', href: '#/tool/scientific' }, tr('Scientific', 'বৈজ্ঞানিক')),
-          h('a', { class: 'btn hero-btn', href: '#/all' }, tr('All tools', 'সব টুল')))),
-      h('img', { class: 'hero-logo', src: 'icons/logo.png', alt: '', width: 120, height: 120 })),
-    h('form', { class: 'smart-quick glass', onsubmit: (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = '#/tool/smart?q=' + encodeURIComponent(q); } },
-      h('input', { name: 'q', placeholder: tr('Ask: 5 katha in decimal, 15% of 2500…', 'প্রশ্ন: ৫ কাঠা কত শতাংশ, ২৫০০ এর ১৫%…'), 'aria-label': tr('Smart calculation', 'স্মার্ট হিসাব') }), h('button', { class: 'btn primary' }, '=')),
-    searchBox((q) => { clear(results); const r = searchTools(q); results.append(...r.map(toolCard)); sections.hidden = !!q.trim(); if (q.trim() && !r.length) results.appendChild(h('p', { class: 'muted' }, tr('No calculator found', 'কোনো ক্যালকুলেটর পাওয়া যায়নি'))); }),
-    results, sections);
+  const search = h('form', { class: 'dash-search', role: 'search', onsubmit: (e) => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) location.hash = '#/tool/smart?q=' + encodeURIComponent(q); } },
+    h('span', { class: 'dash-search-icon', 'aria-hidden': 'true' }, '🔍'),
+    h('input', { name: 'q', type: 'search', autocomplete: 'off', placeholder: tr('Search a calculator or ask: 15% of 2500', 'ক্যালকুলেটর খুঁজুন বা লিখুন: ২৫০০ এর ১৫%'), 'aria-label': tr('Search or smart calculation', 'খুঁজুন বা স্মার্ট হিসাব'),
+      oninput: (e) => { const q = e.target.value; clear(results); const r = searchTools(q); results.append(...r.slice(0, 8).map(toolCard)); sections.hidden = !!q.trim(); if (q.trim()) results.appendChild(h('button', { class: 'chip ask-chip', onclick: () => { location.hash = '#/tool/smart?q=' + encodeURIComponent(q.trim()); } }, '✨ ', tr('Ask: ', 'জিজ্ঞাসা: '), q.trim())); } }),
+    h('button', { class: 'btn primary dash-go', 'aria-label': tr('Calculate', 'হিসাব করুন') }, '→'));
+  body.append(search, results, sections);
+  sections.append(h('h2', {}, tr('Quick access', 'দ্রুত ব্যবহার')),
+    h('div', { class: 'quick-grid' }, QUICK.map(([id, en, bn]) => { const t = TOOL_MAP.get(id); return h('a', { class: 'quick-tile glass', href: '#/tool/' + id, style: { '--c': category(t.cat).color } }, h('span', { class: 'tool-icon', 'aria-hidden': 'true' }, t.icon), h('strong', {}, tr(en, bn))); })));
+  const extra = h('div', { class: 'cat-grid cat-more', hidden: true }, CATEGORIES.slice(6).map(catCard));
+  const toggle = h('button', { class: 'link more-link', 'aria-expanded': 'false', onclick: () => { const open = extra.hidden; extra.hidden = !open; toggle.setAttribute('aria-expanded', String(open)); toggle.textContent = open ? tr('Show less', 'কম দেখান') : tr(`${CATEGORIES.length - 6} more categories`, `আরও ${fmt().int(CATEGORIES.length - 6)}টি বিভাগ`) + ' ▾'; } }, tr(`${CATEGORIES.length - 6} more categories`, `আরও ${fmt().int(CATEGORIES.length - 6)}টি বিভাগ`) + ' ▾');
+  sections.append(h('div', { class: 'sec-head' }, h('h2', {}, tr('Categories', 'বিভাগসমূহ')), h('a', { class: 'link', href: '#/all' }, tr('All calculators', 'সব ক্যালকুলেটর'))),
+    h('div', { class: 'cat-grid' }, CATEGORIES.slice(0, 6).map(catCard)), extra, h('div', { class: 'more-wrap' }, toggle));
   const favs = favorites.all().map((id) => TOOL_MAP.get(id)).filter(Boolean), rec = recent.all().map((id) => TOOL_MAP.get(id)).filter(Boolean);
   if (favs.length) sections.append(h('h2', {}, tr('Favorites', 'প্রিয়')), h('div', { class: 'tool-grid' }, favs.slice(0, 6).map(toolCard)));
   if (rec.length) sections.append(h('h2', {}, tr('Recently used', 'সম্প্রতি ব্যবহৃত')), h('div', { class: 'tool-grid' }, rec.slice(0, 6).map(toolCard)));
-  sections.append(h('h2', {}, tr('Other categories', 'অন্যান্য বিভাগ')), h('div', { class: 'cat-grid' }, CATEGORIES.filter((c) => !FEATURED.some(([id]) => id === c.id)).map((c) => h('a', { class: 'cat-card glass', href: '#/cat/' + c.id, style: { '--c': c.color } }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('strong', {}, trL(c.title)), h('small', {}, fmt().int(byCategory(c.id).length) + ' ' + tr('tools', 'টি'))))));
 }
 function all() {
   const body = page(tr('All calculators', 'সব ক্যালকুলেটর'));
