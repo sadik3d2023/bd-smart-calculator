@@ -47,3 +47,12 @@ test('without a token, Drive calls ask for sign-in and auto backup stays quiet',
   await assert.rejects(drive.remoteInfo(), (e) => e.code === 401);
   await drive.autoBackup(); // must not throw
 });
+
+test('nightly backup: next midnight and whether last night was missed', () => {
+  const now = new Date(2026, 11, 11, 16, 2).getTime();
+  assert.equal(drive.nextMidnight(now), new Date(2026, 11, 12, 0, 0).getTime());
+  assert.equal(drive.nextMidnight(new Date(2026, 11, 31, 23, 59).getTime()), new Date(2027, 0, 1).getTime());
+  assert.equal(drive.nightlyDue(new Date(2026, 11, 11, 1, 0).getTime(), now), false, 'backed up after midnight today');
+  assert.equal(drive.nightlyDue(new Date(2026, 11, 10, 23, 0).getTime(), now), true, 'last backup was yesterday');
+  assert.equal(drive.nightlyDue(0, now), true);
+});

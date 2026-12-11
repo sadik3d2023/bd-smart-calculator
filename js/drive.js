@@ -91,6 +91,23 @@ export async function autoBackup() {
   try { await backupNow(false); } catch { /* try again later */ } finally { autoBusy = false; }
 }
 
+/** Next local midnight after `now` (ms). */
+export const nextMidnight = (now = Date.now()) => { const d = new Date(now); d.setHours(24, 0, 0, 0); return d.getTime(); };
+/** True when the last Drive backup was before the most recent midnight. */
+export const nightlyDue = (last, now = Date.now()) => { const d = new Date(now); d.setHours(0, 0, 0, 0); return !last || last < d.getTime(); };
+
+let nightTimer;
+/** Daily 12 AM backup while the page is open, plus a catch-up on load if last night's was missed.
+ *  A browser can't run anything while the page is closed, and Google's sign-in lasts about an hour there. */
+export function startNightly() {
+  clearTimeout(nightTimer);
+  const run = async () => {
+    if (settings.driveEmail && settings.driveNightly && token() && nightlyDue(settings.driveLast)) { try { await backupNow(false); } catch { /* next time */ } }
+  };
+  run();
+  nightTimer = setTimeout(() => { run().finally(startNightly); }, Math.min(nextMidnight() - Date.now() + 1000, 2 ** 31 - 1));
+}
+
 /** Downloads the Drive backup and replaces this browser's data with it. Returns the count, or null if none. */
 export async function restore() {
   const f = await remoteInfo(); if (!f) return null;

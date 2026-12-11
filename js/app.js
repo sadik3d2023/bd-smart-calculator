@@ -14,7 +14,7 @@ import * as drive from './drive.js';
 import { isEmpty } from './store.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.6.0';
+export const VERSION = '1.6.1';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -205,7 +205,7 @@ async function afterSignIn() {
   try { if (await drive.backupNow()) toast(tr('Backed up to Google Drive', 'Google Drive-এ ব্যাকআপ হয়েছে')); } catch (e) { toast(driveErr(e)); }
 }
 async function googleSignIn(after) {
-  try { await drive.signIn(); saveSettings({ googleOffered: true }); await afterSignIn(); } catch (e) { toast(driveErr(e)); }
+  try { await drive.signIn(); saveSettings({ googleOffered: true }); await afterSignIn(); drive.startNightly(); } catch (e) { toast(driveErr(e)); }
   after?.();
 }
 const G_POINTS = () => [
@@ -242,6 +242,9 @@ function driveSection() {
     h('p', { class: 'muted' }, settings.driveLast ? tr('Last backup: ', 'শেষ ব্যাকআপ: ') + dateText(settings.driveLast) : tr('No Drive backup yet', 'এখনও ড্রাইভ ব্যাকআপ হয়নি')),
     h('div', { class: 'field switch' }, h('input', { type: 'checkbox', role: 'switch', id: 's_driveAuto', checked: settings.driveAuto, onchange: (e) => saveSettings({ driveAuto: e.target.checked }) }),
       h('label', { for: 's_driveAuto' }, tr('Automatic Drive backup (while signed in, when you leave the page)', 'স্বয়ংক্রিয় ড্রাইভ ব্যাকআপ (সাইন ইন থাকা অবস্থায়, পেজ ছাড়লে)'))),
+    h('div', { class: 'field switch' }, h('input', { type: 'checkbox', role: 'switch', id: 's_driveNightly', checked: settings.driveNightly, onchange: (e) => saveSettings({ driveNightly: e.target.checked }) }),
+      h('label', { for: 's_driveNightly' }, tr('Daily backup at 12 AM', 'প্রতিদিন রাত ১২টায় ব্যাকআপ'))),
+    h('p', { class: 'muted' }, tr('In the browser this works only while the page is open and Google is connected; otherwise it backs up the next time you open it. The Android app does it every night by itself.', 'ব্রাউজারে এটি শুধু পেজ খোলা থাকলে ও Google যুক্ত থাকলে কাজ করে; নইলে পরের বার খুললে ব্যাকআপ হয়। Android অ্যাপে প্রতি রাতে নিজে থেকেই হয়।')),
     ...(drive.hasToken() ? [] : [h('p', { class: 'muted' }, tr('In the browser Google keeps you connected for about an hour; tap Back up now to connect again.', 'ব্রাউজারে Google প্রায় এক ঘণ্টা যুক্ত রাখে; আবার যুক্ত হতে "এখনই ব্যাকআপ" চাপুন।'))]),
     h('div', { class: 'actions' },
       b('☁️ ' + tr('Back up now', 'এখনই ব্যাকআপ'), 'primary', async () => { if (!drive.hasToken()) await drive.signIn(); await drive.backupNow(); toast(tr('Backed up to Google Drive', 'Google Drive-এ ব্যাকআপ হয়েছে')); }),
@@ -388,6 +391,7 @@ applyLook(); route();
 // Daily online rates: refresh in the background; reopen an untouched calculator page so it shows the new values.
 setTimeout(() => { if (unlocked) googleWelcome(); }, 600);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') drive.autoBackup(); });
+drive.startNightly();
 { const before = lastSync(); syncRates().then(() => { if (lastSync() !== before && location.hash.startsWith('#/tool/') && !document.querySelector('.result-slot > *')) route(); }); }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

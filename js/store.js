@@ -9,9 +9,9 @@ export const DEFAULT_SETTINGS = {
   lock: false, pinHash: null, pinSalt: null, autoRates: true,
   aiKey: null, aiModel: null, aiConsent: false,
   // Optional Google Drive backup (account shown in Settings; never part of a backup)
-  driveEmail: null, driveName: null, driveAuto: true, driveLast: 0, driveHash: null, googleOffered: false,
+  driveEmail: null, driveName: null, driveAuto: true, driveNightly: true, driveLast: 0, driveHash: null, googleOffered: false,
 };
-const PRIVATE = ['pinHash', 'pinSalt', 'lock', 'aiKey', 'aiModel', 'aiConsent', 'driveEmail', 'driveName', 'driveAuto', 'driveLast', 'driveHash', 'googleOffered'];
+const PRIVATE = ['pinHash', 'pinSalt', 'lock', 'aiKey', 'aiModel', 'aiConsent', 'driveEmail', 'driveName', 'driveAuto', 'driveNightly', 'driveLast', 'driveHash', 'googleOffered'];
 const listeners = new Set();
 export const settings = { ...DEFAULT_SETTINGS, ...read('settings', {}) };
 export function saveSettings(patch) { Object.assign(settings, patch); write('settings', settings); listeners.forEach((f) => f(settings)); }
