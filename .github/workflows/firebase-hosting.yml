@@ -1,6 +1,10 @@
 name: Deploy to Firebase Hosting (hisab-one.web.app)
 on:
-  # Automatic triggers (push to main, after "Update rates") are switched on once Google Cloud access is set up.
+  push:
+    branches: [main]
+  workflow_run:
+    workflows: ["Update rates"]   # rate commits made by the bot do not trigger "push"
+    types: [completed]
   workflow_dispatch:
 permissions:
   contents: read
@@ -20,6 +24,6 @@ jobs:
       - run: node --test tests/*.test.mjs
       - uses: google-github-actions/auth@v2
         with:
-          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github
+          workload_identity_provider: projects/223618355730/locations/global/workloadIdentityPools/github/providers/github
           service_account: hosting-deploy@hisab-one.iam.gserviceaccount.com
       - run: npx --yes firebase-tools@15 deploy --only hosting --project hisab-one --non-interactive
