@@ -1,5 +1,5 @@
 // Offline cache for the web app. Bump VERSION when files change.
-const VERSION = 'hisab-one-web-1.6.1';
+const VERSION = 'hisab-one-web-1.6.2';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css',
   'icons/logo.png', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',

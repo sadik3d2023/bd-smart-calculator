@@ -14,7 +14,7 @@ import * as drive from './drive.js';
 import { isEmpty } from './store.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.6.1';
+export const VERSION = '1.6.2';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -205,8 +205,10 @@ async function afterSignIn() {
   try { if (await drive.backupNow()) toast(tr('Backed up to Google Drive', 'Google Drive-এ ব্যাকআপ হয়েছে')); } catch (e) { toast(driveErr(e)); }
 }
 async function googleSignIn(after) {
-  try { await drive.signIn(); saveSettings({ googleOffered: true }); await afterSignIn(); drive.startNightly(); } catch (e) { toast(driveErr(e)); }
+  let ok = false;
+  try { await drive.signIn(); saveSettings({ googleOffered: true }); await afterSignIn(); drive.startNightly(); ok = true; } catch (e) { toast(driveErr(e)); }
   after?.();
+  return ok;
 }
 const G_POINTS = () => [
   ['☁️', tr('Automatic backup of history, khata, income-expense, formulas and settings', 'ইতিহাস, বাকির খাতা, আয়-ব্যয়, সূত্র ও সেটিংসের স্বয়ংক্রিয় ব্যাকআপ')],
@@ -214,17 +216,47 @@ const G_POINTS = () => [
   ['🔒', tr('Saved in a hidden app folder of your Drive. Only this app can open it, not us.', 'আপনার ড্রাইভের একটি গোপন অ্যাপ-ফোল্ডারে থাকে। শুধু এই অ্যাপ খুলতে পারে, আমরাও দেখতে পারি না।')],
   ['🆓', tr('Free. The app still works fully without signing in.', 'সম্পূর্ণ ফ্রি। সাইন ইন না করলেও অ্যাপ পুরোপুরি চলবে।')],
 ];
-/** First open: offer Google sign-in once (skippable). */
+const G_LOGO = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48"><path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 13 4 4 13 4 24s9 20 20 20 20-9 20-20c0-1.3-.1-2.6-.4-3.9z"/><path fill="#FF3D00" d="m6.3 14.7 6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 8 3l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2c-2 1.5-4.5 2.4-7.2 2.4-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/></svg>');
+const G_BENEFITS = () => [
+  ['☁️', tr('Automatic backup to your own Google Drive', 'নিজের Google Drive-এ স্বয়ংক্রিয় ব্যাকআপ')],
+  ['🌙', tr("The day's work saved every night at 12 AM", 'প্রতিদিন রাত ১২টায় সারাদিনের কাজ সংরক্ষণ')],
+  ['📱', tr('Everything back on a new phone or browser in one tap', 'নতুন ফোন বা ব্রাউজারে এক ট্যাপে সব ফিরে পাবেন')],
+  ['🔒', tr('Private folder only this app can open. Free.', 'গোপন ফোল্ডার, শুধু এই অ্যাপ খুলতে পারে। সম্পূর্ণ ফ্রি।')],
+];
+/** Full-screen sign-in page when the app is opened (once, until the user signs in or taps "Not now"). */
 function googleWelcome() {
   if (settings.googleOffered || settings.driveEmail) return;
   drive.preload();
-  dialog(tr('Sign in with Google', 'Google দিয়ে সাইন ইন করুন'), h('div', { class: 'g-welcome' },
-    h('p', {}, tr('Keep all your calculations safe in your own Google Drive.', 'আপনার সব হিসাব নিজের Google Drive-এ নিরাপদে রাখুন।')),
-    h('ul', { class: 'g-points' }, G_POINTS().map(([i, t]) => h('li', {}, h('span', { 'aria-hidden': 'true' }, i), ' ', t)))), {
-    actions: [
-      { label: tr('Not now', 'এখন না'), onClick: () => saveSettings({ googleOffered: true }) },
-      { label: tr('Sign in with Google', 'Google দিয়ে সাইন ইন'), primary: true, onClick: () => { saveSettings({ googleOffered: true }); googleSignIn(() => { if (location.hash.startsWith('#/settings')) settingsPage(); }); } },
-    ] });
+  const close = () => { screen.remove(); document.body.classList.remove('g-open'); };
+  const notNow = () => { saveSettings({ googleOffered: true }); close(); };
+  const allSet = () => {
+    clear(inner).append(
+      h('div', { class: 'g-check', 'aria-hidden': 'true' }, '✓'),
+      h('h1', {}, tr("You're all set!", 'সব ঠিক আছে!')),
+      h('p', {}, tr(`Signed in as ${settings.driveName || settings.driveEmail}. Your calculations are now backed up to Google Drive.`, `${settings.driveName || settings.driveEmail} হিসেবে সাইন ইন হয়েছে। আপনার হিসাব এখন Google Drive-এ ব্যাকআপ হচ্ছে।`)),
+      ...(settings.driveName ? [h('p', { class: 'muted' }, settings.driveEmail)] : []),
+      h('button', { class: 'g-btn g-continue', onclick: () => { close(); route(); } }, tr('Continue', 'চালিয়ে যান')));
+  };
+  const signBtn = h('button', { class: 'g-btn', onclick: async () => {
+    signBtn.disabled = true; signBtn.lastChild.textContent = tr('Connecting to Google…', 'Google-এর সাথে যুক্ত হচ্ছে…');
+    const ok = await googleSignIn();
+    if (ok) allSet(); else { signBtn.disabled = false; signBtn.lastChild.textContent = tr('Sign in with Google', 'Google দিয়ে সাইন ইন'); }
+  } }, h('span', { class: 'g-logo' }, h('img', { src: G_LOGO, alt: '', width: 24, height: 24 })), h('span', {}, tr('Sign in with Google', 'Google দিয়ে সাইন ইন')));
+  const inner = h('div', { class: 'g-inner' },
+    h('img', { class: 'g-applogo', src: 'icons/logo.png', alt: '', width: 72, height: 72 }),
+    h('h1', {}, tr('Sign in to Hisab One', 'Hisab One-এ সাইন ইন করুন')),
+    h('p', { class: 'muted' }, tr('Use your Google account to keep every calculation safe', 'Google অ্যাকাউন্ট দিয়ে আপনার সব হিসাব নিরাপদ রাখুন')),
+    h('div', { class: 'g-art', 'aria-hidden': 'true' }, h('span', { class: 'g-avatar' }, '👤'), ...['🧮', '✅', '📒', '🛡️'].map((e, i) => h('span', { class: 'g-float f' + i }, e))),
+    h('section', { class: 'card glass g-benefits' }, h('h2', {}, tr('What you get by signing in', 'সাইন ইন করলে যা পাবেন')),
+      h('ul', { class: 'g-points' }, G_BENEFITS().map(([i, t]) => h('li', {}, h('span', { class: 'g-ic', 'aria-hidden': 'true' }, i), t)))),
+    signBtn,
+    h('div', { class: 'g-or' }, h('span', {}, tr('or', 'অথবা'))),
+    h('button', { class: 'g-btn g-ghost', onclick: notNow }, tr('Not now', 'এখন না')),
+    h('p', { class: 'muted small' }, tr("Only your name, email and the app's own Drive folder are asked for. The app works fully without signing in.", 'শুধু আপনার নাম, ইমেইল ও ড্রাইভে অ্যাপের নিজস্ব ফোল্ডারের অনুমতি চাওয়া হয়। সাইন ইন ছাড়াও অ্যাপ পুরোপুরি চলবে।')));
+  const screen = h('div', { class: 'g-screen', role: 'dialog', 'aria-modal': 'true', 'aria-label': tr('Sign in to Hisab One', 'Hisab One-এ সাইন ইন করুন') },
+    ...['b1', 'b2', 'b3', 'b4'].map((c) => h('i', { class: 'g-blob ' + c, 'aria-hidden': 'true' })), inner);
+  document.body.append(screen); document.body.classList.add('g-open');
+  setTimeout(() => signBtn.focus(), 50);
 }
 function driveSection() {
   const busy = (btn, job) => async () => { btn.disabled = true; try { await job(); } catch (e) { toast(driveErr(e)); if (e?.code === 401) await googleSignIn(); } btn.disabled = false; settingsPage(); };
@@ -389,7 +421,7 @@ function route() {
 window.addEventListener('hashchange', route);
 applyLook(); route();
 // Daily online rates: refresh in the background; reopen an untouched calculator page so it shows the new values.
-setTimeout(() => { if (unlocked) googleWelcome(); }, 600);
+if (unlocked) googleWelcome();
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') drive.autoBackup(); });
 drive.startNightly();
 { const before = lastSync(); syncRates().then(() => { if (lastSync() !== before && location.hash.startsWith('#/tool/') && !document.querySelector('.result-slot > *')) route(); }); }
