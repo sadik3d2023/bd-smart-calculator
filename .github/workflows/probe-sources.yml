@@ -8,9 +8,10 @@ jobs:
     steps:
       - name: Fetch candidate pages
         run: |
-          for u in https://www.bajus.org/gold-price https://bajus.org/ https://www.bajus.org/ https://open.er-api.com/v6/latest/USD; do
+          for u in https://unb.com.bd/news/tag/145982 https://www.tbsnews.net/keywords/gold-price https://thefinancialexpress.com.bd/search?term=gold+price https://www.bajus.org/api/gold-price https://bdnews24.com/tag/gold-price https://www.dhakatribune.com/topic/gold-price https://en.prothomalo.com/topic/gold-price; do
             echo "=== $u"
             curl -sL -m 30 -A "Mozilla/5.0 HisabOneRateBot" -o page.html -w "HTTP %{http_code} size %{size_download}\n" "$u" || true
-            grep -oiE '(22|21|18)[^<]{0,40}(karat|carat|ক্যারেট)[^<]{0,200}' page.html | head -20 || true
+            grep -oiE '22[- ]?(karat|carat)[^<]{0,160}' page.html | head -6 || true
+            grep -oiE '<a [^>]*href="[^"]*gold[^"]*"' page.html | head -5 || true
             grep -oiE '[0-9]{1,3},[0-9]{3}(\.[0-9]+)?' page.html | head -20 | tr '\n' ' '; echo
           done
