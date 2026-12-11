@@ -1,0 +1,27 @@
+name: Update rates
+on:
+  schedule:
+    - cron: '30 3 * * *'   # every day 09:30 Bangladesh time
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency: update-rates
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/rates.test.mjs
+      - run: node scripts/update-rates.mjs
+      - name: Commit if changed
+        run: |
+          git add -N rates/rates.json 2>/dev/null || true
+          if git diff --quiet -- rates/rates.json; then echo "No change"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add rates/rates.json
+          git commit -m "Update rates $(date -u +%F)"
+          git push
