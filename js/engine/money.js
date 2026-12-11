@@ -160,4 +160,35 @@ export function salesSummary(days) {
   const total = sum(days), avg = total.div(days.length);
   return [money(total), money(avg), money(avg.times(30))];
 }
+
+// ---------- Zakat ----------
+export const GRAMS_PER_BHORI = D('11.664'), NISAB_GOLD_GRAMS = D('87.48'), NISAB_SILVER_GRAMS = D('612.36');
+export function zakat(assets, liabilities, nisabGrams, pricePerGram) {
+  if (D(assets).isNeg() || D(liabilities).isNeg()) throw new Error('Amounts cannot be negative');
+  if (!D(pricePerGram).gt(0)) throw new Error('Metal price must be greater than zero');
+  const net = Decimal.max(D(assets).minus(liabilities), 0);
+  const nisab = D(nisabGrams).times(pricePerGram);
+  const due = net.gt(0) && net.gte(nisab);
+  return { assets: money(assets), liabilities: money(liabilities), net: money(net), nisab: money(nisab), due, zakat: money(due ? net.times('0.025') : 0) };
+}
+// ---------- Mobile financial services ----------
+export function mfsCashOut(amount, perThousand) {
+  if (D(amount).isNeg() || D(perThousand).isNeg()) throw new Error('Amounts cannot be negative');
+  const c = D(amount).times(perThousand).div(1000);
+  return { amount: money(amount), charge: money(c), total: money(D(amount).plus(c)) };
+}
+export function mfsMaxCashOut(balance, perThousand) {
+  if (D(balance).isNeg() || D(perThousand).isNeg()) throw new Error('Amounts cannot be negative');
+  const amt = D(balance).div(D(perThousand).div(1000).plus(1)).toDecimalPlaces(2, Decimal.ROUND_DOWN);
+  return { amount: amt, charge: money(D(balance).minus(amt)), total: money(balance) };
+}
+// ---------- Savings certificate: simple profit, source tax deducted from each payment ----------
+export function savingsCertificate(principal, rate, years, perYear, taxRate) {
+  if (!D(principal).gt(0)) throw new Error('Amount must be greater than zero');
+  if (years < 1 || years > 30) throw new Error('Years must be between 1 and 30');
+  if (D(rate).isNeg() || D(taxRate).isNeg() || D(taxRate).gt(100)) throw new Error('Invalid rate');
+  const gross = D(principal).times(pct(rate)).times(years), tax = gross.times(pct(taxRate)), net = gross.minus(tax);
+  const n = perYear <= 0 ? 1 : perYear * years;
+  return { grossProfit: money(gross), tax: money(tax), netProfit: money(net), payments: n, perPaymentGross: money(gross.div(n)), perPaymentNet: money(net.div(n)), maturity: money(D(principal).plus(net)) };
+}
 export { money, sum };

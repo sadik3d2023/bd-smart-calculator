@@ -136,6 +136,8 @@ export const lifeTools = () => [
     o.row(L('Total income', 'মোট আয়'), f.money(b.income), b.income); o.row(L('Total expenses', 'মোট ব্যয়'), f.money(b.expenses), b.expenses);
     o.row(b.balance.gte(0) ? L('Savings', 'সঞ্চয়') : L('Deficit', 'ঘাটতি'), f.money(b.balance.abs()), b.balance, true);
     if (b.savingsRate) o.row(L('Savings rate', 'সঞ্চয়ের হার'), f.pct(b.savingsRate));
+    o.chart(L('Income vs expenses', 'আয় বনাম ব্যয়'), 'bar', [[L('Income', 'আয়'), b.income], [L('Expenses', 'ব্যয়'), b.expenses]]);
+    o.chart(L('Where the money goes', 'টাকা কোথায় যায়'), 'donut', exp.map((r, k) => { const n = r.str('name') || String(k + 1); return [L(n, n), r.num('amt')]; }).filter(([, v]) => v.gt(0)));
     if (b.expenses.gt(0)) o.table(L('Where the money goes', 'টাকা কোথায় যায়'), [L('Item', 'খাত'), L('Amount', 'পরিমাণ'), L('Share', 'অংশ')],
       exp.map((r, k) => [r.str('name') || String(k + 1), f.money(r.num('amt')), f.pct(r.num('amt').div(b.expenses).times(100))]));
   }, 'budget family monthly'),

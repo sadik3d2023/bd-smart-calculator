@@ -103,3 +103,70 @@ export async function shareReport(r, lang, fallbackToast) {
   try { await navigator.clipboard.writeText(text); fallbackToast?.(); } catch { download(safeName(r.title[0]) + '.txt', text, 'text/plain;charset=utf-8'); }
 }
 export const downloadXlsx = (r, lang) => download(safeName(r.title[0]) + '.xlsx', reportXlsx(r, lang));
+
+// ── Image card (PNG) with the logo, for WhatsApp / Messenger ──
+const FONT = "Inter, 'Noto Sans Bengali', system-ui, sans-serif";
+function wrap(ctx, text, maxW) {
+  const words = String(text).split(/\s+/); const lines = []; let cur = '';
+  for (const w of words) { const t = cur ? cur + ' ' + w : w; if (ctx.measureText(t).width > maxW && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  return lines;
+}
+function rrect(x, a, b, w, h, r) { x.beginPath(); if (x.roundRect) x.roundRect(a, b, w, h, r); else x.rect(a, b, w, h); }
+function loadImg(src) { return new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; }); }
+
+export async function reportImage(r, lang) {
+  const L = (en, bn) => pick(lang, en, bn);
+  await Promise.all(['400 30px', '600 34px', '700 46px'].map((f) => document.fonts?.load?.(`${f} 'Noto Sans Bengali'`).catch(() => {}) ?? null));
+  const logo = await loadImg(new URL('icons/logo.png', location.href).href);
+  const W = 1080, pad = 64, inner = W - pad * 2;
+  const c = document.createElement('canvas'); const x = c.getContext('2d');
+  // Measure pass.
+  const rows = r.rows.slice(0, 10);
+  const plan = []; let y = 220 + 56;
+  x.font = `700 46px ${FONT}`; const title = wrap(x, L(r.title[0], r.title[1]), inner); y += title.length * 56 + 60;
+  for (const row of rows) {
+    if (row.hl) { x.font = `700 64px ${FONT}`; const v = wrap(x, row.value, inner - 64); x.font = `600 34px ${FONT}`; const k = wrap(x, L(row.en, row.bn), inner - 64); plan.push({ row, k, v, h: k.length * 44 + v.length * 76 + 76 }); y += k.length * 44 + v.length * 76 + 76 + 20; }
+    else { x.font = `400 32px ${FONT}`; const k = wrap(x, L(row.en, row.bn), inner * 0.55); x.font = `600 34px ${FONT}`; const v = wrap(x, row.value, inner * 0.42); const h = Math.max(k.length, v.length) * 44 + 32; plan.push({ row, k, v, h }); y += h; }
+  }
+  const more = r.rows.length > rows.length || (r.tables || []).length > 0;
+  if (more) y += 70;
+  const H = y + 150;
+  c.width = W; c.height = H;
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  const g = x.createLinearGradient(0, 0, W, 220); g.addColorStop(0, '#6366F1'); g.addColorStop(1, '#6D28D9');
+  x.fillStyle = g; x.fillRect(0, 0, W, 220);
+  x.fillStyle = '#fff'; rrect(x, pad, 50, 120, 120, 32); x.fill();
+  if (logo) x.drawImage(logo, pad + 8, 58, 104, 104);
+  x.fillStyle = '#fff'; x.font = `700 48px ${FONT}`; x.fillText('Hisab One', pad + 152, 104);
+  x.font = `400 30px ${FONT}`; x.fillStyle = 'rgba(255,255,255,.86)'; x.fillText(L('All your calculations in one place', 'সব হিসাব এক জায়গায়'), pad + 152, 152);
+  y = 220 + 56 + 46;
+  x.fillStyle = '#0F172A'; x.font = `700 46px ${FONT}`; title.forEach((t) => { x.fillText(t, pad, y); y += 56; });
+  x.fillStyle = '#64748B'; x.font = `400 28px ${FONT}`; x.fillText(stamp(r.ts, lang), pad, y); y += 60;
+  for (const p of plan) {
+    if (p.row.hl) {
+      const gg = x.createLinearGradient(pad, y, W - pad, y + p.h); gg.addColorStop(0, '#4F46E5'); gg.addColorStop(1, '#7C3AED');
+      x.fillStyle = gg; rrect(x, pad, y, inner, p.h, 36); x.fill();
+      let yy = y + 64; x.fillStyle = 'rgba(255,255,255,.88)'; x.font = `600 34px ${FONT}`; p.k.forEach((t) => { x.fillText(t, pad + 32, yy); yy += 44; });
+      yy += 30; x.fillStyle = '#fff'; x.font = `700 64px ${FONT}`; p.v.forEach((t) => { x.fillText(t, pad + 32, yy); yy += 76; });
+      y += p.h + 20;
+    } else {
+      let yy = y + 36; x.fillStyle = '#64748B'; x.font = `400 32px ${FONT}`; p.k.forEach((t) => { x.fillText(t, pad, yy); yy += 44; });
+      yy = y + 36; x.fillStyle = '#0F172A'; x.font = `600 34px ${FONT}`; x.textAlign = 'right'; p.v.forEach((t) => { x.fillText(t, W - pad, yy); yy += 44; }); x.textAlign = 'left';
+      y += p.h; x.fillStyle = '#E2E8F0'; x.fillRect(pad, y - 8, inner, 2);
+    }
+  }
+  if (more) { x.fillStyle = '#64748B'; x.font = `400 28px ${FONT}`; x.fillText(L('Full details, tables and notes are in the app.', 'সম্পূর্ণ বিবরণ, টেবিল ও নোট অ্যাপে আছে।'), pad, y + 40); }
+  x.fillStyle = '#F5F7FF'; x.fillRect(0, H - 100, W, 100);
+  x.fillStyle = '#64748B'; x.font = `400 26px ${FONT}`; x.textAlign = 'center';
+  x.fillText(L('Made with Hisab One · Estimates only, check before you rely on them', 'Hisab One দিয়ে তৈরি · এটি হিসাব সহায়িকা, প্রয়োজনে যাচাই করে নিন'), W / 2, H - 42); x.textAlign = 'left';
+  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('toBlob failed'))), 'image/png'));
+}
+
+export async function shareImage(r, lang) {
+  const blob = await reportImage(r, lang);
+  const name = 'HisabOne-' + safeName(r.title[0]) + '.png';
+  const file = typeof File === 'function' ? new File([blob], name, { type: 'image/png' }) : null;
+  if (file && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: pick(lang, r.title[0], r.title[1]) }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  download(name, blob);
+}

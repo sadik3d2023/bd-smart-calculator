@@ -163,3 +163,13 @@ test('smart parser (Bangla and English)', () => {
   assert.equal(v('২৫ যোগ ৩০'), '55'); assert.equal(v('১০০ গুণ ৫'), '500'); assert.equal(v('১ বিঘা কত বিঘা'), '1'); assert.equal(v('১ বিঘা কত কাঠা'), '20');
   assert.equal(smartParse('hello world').ok, false); assert.equal(smartParse('').ok, false);
 });
+
+test('zakat, MFS charge and savings certificate', () => {
+  const z = M.zakat(500000, 100000, M.NISAB_SILVER_GRAMS, 200);
+  assert.equal(z.nisab.toFixed(2), '122472.00'); assert.equal(z.zakat.toFixed(2), '10000.00'); assert.equal(z.due, true);
+  assert.equal(M.zakat(100000, 0, M.NISAB_SILVER_GRAMS, 200).due, false);
+  assert.equal(M.mfsCashOut(5000, '18.5').charge.toFixed(2), '92.50');
+  const mx = M.mfsMaxCashOut(10185, '18.5'); assert.equal(mx.amount.toFixed(2), '10000.00'); assert.equal(mx.charge.toFixed(2), '185.00');
+  const q = M.savingsCertificate(100000, 12, 3, 4, 10); assert.equal(q.perPaymentNet.toFixed(2), '2700.00'); assert.equal(q.maturity.toFixed(2), '132400.00');
+  assert.equal(M.savingsCertificate(200000, '11.83', 5, 0, 10).netProfit.toFixed(2), '106470.00');
+});

@@ -8,7 +8,7 @@ import { CUSTOM, smartScreen } from './ui/custom.js';
 import { resultCard } from './ui/result.js';
 import { reportText } from './export.js';
 
-export const VERSION = '1.2.0';
+export const VERSION = '1.3.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 

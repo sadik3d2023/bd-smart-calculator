@@ -1,5 +1,5 @@
 // Inheritance and money calculators (port of MoneyTools.kt).
-import { D, Decimal, InputError, L, num, text, choice, sw, group, opt, AREA_OPTIONS, TK, PCT, YEARS, unitName } from './dsl.js';
+import { D, Decimal, InputError, L, num, text, choice, sw, group, opt, AREA_OPTIONS, TK, PCT, YEARS, unitName, guard } from './dsl.js';
 import { tool, distribution } from './mathLand.js';
 import * as F from '../engine/faraid.js';
 import * as M from '../engine/money.js';
@@ -182,6 +182,9 @@ export const moneyTools = () => [
     o.table(L('Repayment schedule', 'পরিশোধ তালিকা'), [L('Month', 'মাস'), L('Installment', 'কিস্তি'), L('Principal', 'আসল'), L('Interest', 'সুদ'), L('Balance', 'বাকি')],
       l.schedule.map((s) => [f.int(s.month), f.num(s.payment), f.num(s.principal), f.num(s.interest), f.num(s.balance)]),
       l.schedule.map((s) => [String(s.month), s.payment.toFixed(2), s.principal.toFixed(2), s.interest.toFixed(2), s.balance.toFixed(2)]));
+    o.chart(L('Principal vs interest', 'আসল বনাম সুদ'), 'donut', [[L('Principal', 'আসল'), p], [L('Interest', 'সুদ'), l.totalInterest]]);
+    const stepN = Math.max(1, Math.floor(l.schedule.length / 24));
+    o.chart(L('Balance left over time', 'সময়ের সাথে বাকি ঋণ'), 'line', [[L('Month 0', 'মাস ' + f.int(0)), p], ...l.schedule.filter((s) => s.month % stepN === 0 || s.month === l.schedule.length).map((s) => [L('Month ' + s.month, 'মাস ' + f.int(s.month)), s.balance])]);
     o.step('EMI = P × r × (1+r)ⁿ ÷ ((1+r)ⁿ − 1), r = yearly rate ÷ 12 ÷ 100', 'ইএমআই = P × r × (1+r)ⁿ ÷ ((1+r)ⁿ − 1), r = বার্ষিক হার ÷ ১২ ÷ ১০০');
     o.note('Banks may use different day-count or processing fees; this is the standard reducing-balance method.', 'ব্যাংক ভিন্ন দিন গণনা বা প্রসেসিং ফি নিতে পারে; এটি প্রচলিত হ্রাসমান স্থিতি পদ্ধতি।');
   }, 'emi loan installment kisti'),
@@ -208,6 +211,7 @@ export const moneyTools = () => [
   ], (c, i, o) => {
     const [dep, fv] = M.recurringDeposit(i.num('m'), i.num('r'), i.int('y') * 12);
     o.row(L('Maturity value', 'মেয়াদান্তে মূল্য'), c.fmt.money(fv), fv, true); o.row(L('Total deposited', 'মোট জমা'), c.fmt.money(dep), dep); o.row(L('Profit', 'মুনাফা'), c.fmt.money(fv.minus(dep)), fv.minus(dep));
+    o.chart(L('Deposits vs profit', 'জমা বনাম মুনাফা'), 'donut', [[L('Deposits', 'জমা'), dep], [L('Profit', 'মুনাফা'), fv.minus(dep)]]);
     o.note("Assumes monthly compounding; banks' actual DPS tables and source tax may differ.", 'মাসিক চক্রবৃদ্ধি ধরে হিসাব; ব্যাংকের প্রকৃত ডিপিএস টেবিল ও উৎসে কর ভিন্ন হতে পারে।');
   }, 'dps savings deposit'),
 
@@ -219,6 +223,72 @@ export const moneyTools = () => [
     const need = M.savingsTarget(i.num('target'), i.num('cur'), i.num('r'), i.int('m'));
     o.row(L('Save every month', 'প্রতি মাসে জমান'), c.fmt.money(need), need, true); o.row(L('Per day (approx.)', 'প্রতিদিন (আনুমানিক)'), c.fmt.money(need.div(30)), need.div(30));
   }, 'goal target'),
+
+  tool('zakat', 'money', L('Zakat Calculator', 'যাকাত ক্যালকুলেটর'), L('2.5% of net wealth above nisab', 'নিসাব পূর্ণ হলে নিট সম্পদের ২.৫%'), '🤲', [
+    num('cash', 'Cash in hand and bank', 'নগদ ও ব্যাংকে জমা', '0', { unit: TK }), num('gold', 'Gold (market value)', 'স্বর্ণ (বাজারমূল্য)', '0', { unit: TK }),
+    num('silver', 'Silver (market value)', 'রুপা (বাজারমূল্য)', '0', { unit: TK }), num('stock', 'Business stock (sale value)', 'ব্যবসার মালামাল (বিক্রয়মূল্য)', '0', { unit: TK }),
+    num('recv', 'Money owed to you (likely to get back)', 'পাওনা টাকা (ফেরত পাওয়ার আশা আছে)', '0', { unit: TK }), num('inv', 'Savings certificates, shares, DPS, other', 'সঞ্চয়পত্র, শেয়ার, ডিপিএস, অন্যান্য', '0', { unit: TK }),
+    num('debt', 'Debts and dues payable now', 'এখন পরিশোধযোগ্য ঋণ ও দেনা', '0', { unit: TK }),
+    choice('basis', 'Nisab basis', 'নিসাবের ভিত্তি', [opt('silver', 'Silver (52.5 bhori)', 'রুপা (৫২.৫ ভরি)'), opt('gold', 'Gold (7.5 bhori)', 'স্বর্ণ (৭.৫ ভরি)')]),
+    num('sp', 'Silver price per bhori', 'রুপার দাম (প্রতি ভরি)', '', { unit: TK, when: ['basis', ['silver']], hint: L("Today's BAJUS price", 'আজকের বাজুস দাম') }),
+    num('gp', 'Gold price per bhori', 'স্বর্ণের দাম (প্রতি ভরি)', '', { unit: TK, when: ['basis', ['gold']], hint: L("Today's BAJUS price (22 carat is common)", 'আজকের বাজুস দাম (সাধারণত ২২ ক্যারেট)') }),
+  ], (c, i, o) => {
+    const gold = i.choice('basis') === 'gold'; const perBhori = i.num(gold ? 'gp' : 'sp');
+    if (!perBhori.gt(0)) throw new InputError("Enter today's metal price per bhori", 'আজকের প্রতি ভরির দাম লিখুন');
+    const assets = ['cash', 'gold', 'silver', 'stock', 'recv', 'inv'].reduce((a, k) => a.plus(i.num(k)), D(0));
+    const r = guard(() => M.zakat(assets, i.num('debt'), gold ? M.NISAB_GOLD_GRAMS : M.NISAB_SILVER_GRAMS, perBhori.div(M.GRAMS_PER_BHORI)), 'সঠিক পরিমাণ দিন');
+    o.row(L('Zakat payable', 'প্রদেয় যাকাত'), c.fmt.money(r.zakat), r.zakat, true);
+    o.row(L('Total zakatable assets', 'মোট যাকাতযোগ্য সম্পদ'), c.fmt.money(r.assets), r.assets); o.row(L('Less debts', 'বাদ ঋণ'), c.fmt.money(r.liabilities), r.liabilities);
+    o.row(L('Net zakatable wealth', 'নিট যাকাতযোগ্য সম্পদ'), c.fmt.money(r.net), r.net); o.row(L('Nisab', 'নিসাব'), c.fmt.money(r.nisab), r.nisab);
+    if (!r.due) o.note('Net wealth is below nisab, so zakat is not obligatory on this calculation.', 'নিট সম্পদ নিসাবের কম, তাই এই হিসাবে যাকাত ফরজ নয়।');
+    o.step(`Nisab = ${gold ? '87.48 g gold (7.5 bhori)' : '612.36 g silver (52.5 bhori)'} × price; 1 bhori = 11.664 g`, `নিসাব = ${gold ? '৮৭.৪৮ গ্রাম স্বর্ণ (৭.৫ ভরি)' : '৬১২.৩৬ গ্রাম রুপা (৫২.৫ ভরি)'} × দাম; ১ ভরি = ১১.৬৬৪ গ্রাম`);
+    o.step('Zakat = net wealth × 2.5% (if net wealth ≥ nisab)', 'যাকাত = নিট সম্পদ × ২.৫% (নিট সম্পদ ≥ নিসাব হলে)');
+    o.note('Zakat is due on wealth held for one lunar year. Personal home, car, furniture and tools of trade are not counted. Scholars differ on gold vs silver nisab, jewellery and some debts. This is a calculation aid, not a fatwa; confirm with a trusted scholar.',
+      'চন্দ্র বছরের এক বছর মালিকানায় থাকা সম্পদে যাকাত ফরজ। বসবাসের বাড়ি, গাড়ি, আসবাব ও কাজের যন্ত্রপাতি ধরা হয় না। স্বর্ণ না রুপার নিসাব, ব্যবহৃত গহনা ও কিছু ঋণ নিয়ে আলেমদের মতভেদ আছে। এটি হিসাব সহায়িকা, ফতোয়া নয়; বিশ্বস্ত আলেমের সাথে নিশ্চিত হোন।');
+  }, 'zakat jakat nisab gold silver'),
+
+  tool('mfs_charge', 'money', L('bKash / Nagad / Rocket Charge', 'বিকাশ / নগদ / রকেট চার্জ'), L('Cash-out and send-money charges', 'ক্যাশ আউট ও সেন্ড মানি চার্জ'), '📱', [
+    choice('mode', 'Calculate', 'কী হিসাব', [opt('out', 'Cash out', 'ক্যাশ আউট'), opt('max', 'Max cash out from balance', 'ব্যালেন্স থেকে সর্বোচ্চ ক্যাশ আউট'), opt('send', 'Send money', 'সেন্ড মানি')]),
+    num('amt', 'Amount', 'টাকার পরিমাণ', '', { unit: TK, when: ['mode', ['out', 'send']] }),
+    num('bal', 'Account balance', 'অ্যাকাউন্ট ব্যালেন্স', '', { unit: TK, when: ['mode', ['max']] }),
+    choice('svc', 'Service', 'সার্ভিস', [opt('bk', 'bKash agent (18.50)', 'বিকাশ এজেন্ট (১৮.৫০)'), opt('bkp', 'bKash Priyo agent / ATM (14.90)', 'বিকাশ প্রিয় এজেন্ট / এটিএম (১৪.৯০)'),
+      opt('ng', 'Nagad app (12.50)', 'নগদ অ্যাপ (১২.৫০)'), opt('ngu', 'Nagad USSD (15.00)', 'নগদ ইউএসএসডি (১৫.০০)'),
+      opt('rk', 'Rocket agent (18.00)', 'রকেট এজেন্ট (১৮.০০)'), opt('rka', 'Rocket DBBL ATM (9.00)', 'রকেট ডিবিবিএল এটিএম (৯.০০)'), opt('custom', 'Custom rate', 'নিজস্ব হার')], 'bk', { when: ['mode', ['out', 'max']] }),
+    num('rate', 'Charge per Tk 1,000', 'প্রতি হাজারে চার্জ', '18.50', { unit: TK, when: ['svc', ['custom']] }),
+    num('fee', 'Send money fee', 'সেন্ড মানি ফি', '5', { unit: TK, when: ['mode', ['send']], hint: L('Often free to Priyo numbers up to a limit', 'প্রিয় নম্বরে নির্দিষ্ট সীমা পর্যন্ত প্রায়ই ফ্রি') }),
+  ], (c, i, o) => {
+    const mode = i.choice('mode');
+    if (mode === 'send') {
+      const fee = i.num('fee'), total = i.num('amt').plus(fee);
+      o.row(L('Total deducted', 'মোট কাটবে'), c.fmt.money(total), total, true); o.row(L('Fee', 'ফি'), c.fmt.money(fee), fee);
+    } else {
+      const rate = { bk: '18.50', bkp: '14.90', ng: '12.50', ngu: '15.00', rk: '18.00', rka: '9.00' }[i.choice('svc')] ?? i.num('rate');
+      const r = guard(() => mode === 'max' ? M.mfsMaxCashOut(i.num('bal'), rate) : M.mfsCashOut(i.num('amt'), rate), 'সঠিক পরিমাণ দিন');
+      if (mode === 'max') { o.row(L('You can cash out', 'ক্যাশ আউট করতে পারবেন'), c.fmt.money(r.amount), r.amount, true); o.row(L('Charge', 'চার্জ'), c.fmt.money(r.charge), r.charge); }
+      else { o.row(L('Charge', 'চার্জ'), c.fmt.money(r.charge), r.charge, true); o.row(L('Total deducted from balance', 'ব্যালেন্স থেকে মোট কাটবে'), c.fmt.money(r.total), r.total); }
+      o.step(`Charge = amount × ${D(rate).toFixed(2)} ÷ 1000`, `চার্জ = টাকা × ${D(rate).toFixed(2)} ÷ ১০০০`);
+    }
+    o.note('Preset rates are as reported in September 2026. Providers change charges and run offers (Priyo/ATM rates apply within monthly limits). Check the charge shown in your app before confirming, or pick Custom rate.',
+      'প্রিসেট হার সেপ্টেম্বর ২০২৬-এ প্রকাশিত তথ্য অনুযায়ী। প্রতিষ্ঠানগুলো চার্জ বদলায় ও অফার দেয় (প্রিয়/এটিএম হার মাসিক সীমার মধ্যে)। নিশ্চিত করার আগে অ্যাপে দেখানো চার্জ যাচাই করুন, অথবা নিজস্ব হার বেছে নিন।');
+  }, 'bkash nagad rocket cash out charge mfs send money'),
+
+  tool('sanchayapatra', 'money', L('Savings Certificate (Sanchayapatra)', 'সঞ্চয়পত্রের মুনাফা'), L('Profit after source tax', 'উৎসে কর বাদে মুনাফা'), '📜', [
+    num('p', 'Investment', 'বিনিয়োগ', '', { unit: TK }),
+    choice('type', 'Certificate', 'সঞ্চয়পত্র', [opt('5y', '5-year Bangladesh (at maturity)', '৫ বছর মেয়াদি বাংলাদেশ (মেয়াদশেষে)'), opt('3m', '3-monthly profit (3 years)', '৩ মাস অন্তর মুনাফা (৩ বছর)'),
+      opt('fam', 'Paribar (monthly, 5 years)', 'পরিবার সঞ্চয়পত্র (মাসিক, ৫ বছর)'), opt('pen', 'Pensioner (3-monthly, 5 years)', 'পেনশনার সঞ্চয়পত্র (৩ মাস অন্তর, ৫ বছর)')]),
+    num('rate', 'Profit rate (yearly)', 'মুনাফার হার (বার্ষিক)', '11.83', { unit: PCT, hint: L('Edit to the current rate for your scheme and slab', 'আপনার স্কিম ও স্ল্যাবের বর্তমান হার দিন') }),
+    num('tax', 'Source tax', 'উৎসে কর', '10', { unit: PCT }),
+  ], (c, i, o) => {
+    const [years, perYear] = { '3m': [3, 4], fam: [5, 12], pen: [5, 4] }[i.choice('type')] ?? [5, 0];
+    const r = guard(() => M.savingsCertificate(i.num('p'), i.num('rate'), years, perYear, i.num('tax')), 'বিনিয়োগ ও হার সঠিক দিন');
+    if (perYear > 0) o.row(perYear === 12 ? L('Monthly profit (after tax)', 'মাসিক মুনাফা (কর বাদে)') : L('Quarterly profit (after tax)', 'প্রতি ৩ মাসে মুনাফা (কর বাদে)'), c.fmt.money(r.perPaymentNet), r.perPaymentNet, true);
+    o.row(L('Total profit after tax', 'কর বাদে মোট মুনাফা'), c.fmt.money(r.netProfit), r.netProfit, perYear === 0);
+    o.row(L('Gross profit', 'মোট মুনাফা (কর আগে)'), c.fmt.money(r.grossProfit), r.grossProfit); o.row(L('Source tax deducted', 'কর্তিত উৎসে কর'), c.fmt.money(r.tax), r.tax);
+    o.row(L('Principal + net profit', 'আসল + নিট মুনাফা'), c.fmt.money(r.maturity), r.maturity);
+    o.step(`Profit = investment × rate × ${years} years (simple, not compounded)`, `মুনাফা = বিনিয়োগ × হার × ${years} বছর (সরল, চক্রবৃদ্ধি নয়)`);
+    o.note('Default 11.83% is the 5-year certificate rate (up to Tk 7.5 lakh) reported for July–December 2026; other schemes and the higher slab differ slightly, and rates are reset every six months. Source tax 10% follows the Finance Bill 2026 as reported in June 2026. Early encashment pays a lower rate. Verify on the National Savings Directorate website.',
+      'ডিফল্ট ১১.৮৩% জুলাই–ডিসেম্বর ২০২৬-এর জন্য প্রকাশিত ৫ বছর মেয়াদি সঞ্চয়পত্রের হার (৭.৫ লাখ টাকা পর্যন্ত); অন্য স্কিম ও উচ্চ স্ল্যাবে হার সামান্য ভিন্ন, এবং প্রতি ছয় মাসে হার পুনর্নির্ধারণ হয়। উৎসে কর ১০% জুন ২০২৬-এ প্রকাশিত অর্থ বিল ২০২৬ অনুযায়ী। মেয়াদের আগে ভাঙালে কম হার পাবেন। জাতীয় সঞ্চয় অধিদপ্তরের ওয়েবসাইটে যাচাই করুন।');
+  }, 'sanchayapatra savings certificate sonchoypotro paribar pensioner'),
 
   tool('currency_convert', 'money', L('Currency Converter', 'মুদ্রা রূপান্তর'), L('Online rates with offline fallback', 'অনলাইন হার, অফলাইনে সর্বশেষ হার'), '💱', null, null, 'dollar usd exchange rate'),
 ];

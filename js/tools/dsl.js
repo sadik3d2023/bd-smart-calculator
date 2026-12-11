@@ -64,7 +64,8 @@ export class Inputs {
 
 // ── Output / report ──
 export class Output {
-  constructor() { this.rows = []; this.tables = []; this.steps = []; this.notes = []; }
+  constructor() { this.rows = []; this.tables = []; this.steps = []; this.notes = []; this.charts = []; }
+  chart(title, kind, items) { if (!items.length || items.every(([, v]) => D(v).isZero())) return; this.charts.push({ titleEn: title[0], titleBn: title[1], kind, labelsEn: items.map(([l]) => l[0]), labelsBn: items.map(([l]) => l[1]), values: items.map(([, v]) => D(v).toFixed()) }); }
   row(label, value, num = null, highlight = false) { this.rows.push({ en: label[0], bn: label[1], value: String(value), num: num == null ? null : D(num).toFixed(), hl: !!highlight }); }
   step(en, bn) { this.steps.push({ en, bn: bn ?? en }); }
   note(en, bn) { if (Array.isArray(en)) [en, bn] = en; this.notes.push({ en, bn: bn ?? en }); }

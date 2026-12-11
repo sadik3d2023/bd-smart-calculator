@@ -52,7 +52,7 @@ export function compute(t, state) {
   const vis = t.fields.filter((f) => visible(f, state.values));
   const o = new Output();
   t.compute(ctx(), new Inputs(vis, state.values, state.groups), o);
-  return { toolId: t.id, cat: t.cat, title: t.title, ts: Date.now(), inputs: inputSummary(t, state), rows: o.rows, tables: o.tables, steps: o.steps, notes: o.notes };
+  return { toolId: t.id, cat: t.cat, title: t.title, ts: Date.now(), inputs: inputSummary(t, state), rows: o.rows, tables: o.tables, steps: o.steps, notes: o.notes, charts: o.charts };
 }
 
 export function formTool(t, root, { fromHistory } = {}) {
