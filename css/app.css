@@ -237,3 +237,12 @@ input, select, textarea, .input-wrap { box-shadow: inset 0 1px 2px rgba(15,23,42
 [data-theme='dark'] .key.op { background: linear-gradient(180deg, #0b4a3a, #065f46); color: #d1fae5; border-color: transparent; }
 .calc-out { font-weight: 800; }
 .row.hl dd { font-weight: 800; }
+
+/* Main sections (personal, business, banking) */
+.featured { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); margin-bottom: 18px; }
+.feat-card { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; text-decoration: none; color: inherit; transition: transform .14s ease, box-shadow .14s ease; }
+.feat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); }
+.feat-card .cat-icon { width: 56px; height: 56px; font-size: 1.6rem; margin: 0; }
+.feat-card strong { font-size: 1.08rem; font-weight: 800; }
+.feat-count { color: var(--c) !important; font-weight: 700; }
+.feat-arrow { margin-left: auto; color: var(--muted); font-size: 1.2rem; }

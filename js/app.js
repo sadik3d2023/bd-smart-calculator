@@ -8,7 +8,7 @@ import { CUSTOM, smartScreen } from './ui/custom.js';
 import { resultCard } from './ui/result.js';
 import { reportText } from './export.js';
 
-export const VERSION = '1.1.0';
+export const VERSION = '1.1.1';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -43,11 +43,14 @@ function page(title, { back = false, extra = null } = {}) {
 const toolCard = (t) => h('a', { class: 'tool-card glass', href: '#/tool/' + t.id, style: { '--c': category(t.cat).color } }, h('span', { class: 'tool-icon', 'aria-hidden': 'true' }, t.icon), h('span', { class: 'tool-text' }, h('strong', {}, trL(t.title)), h('small', {}, trL(t.desc))));
 const searchBox = (onq) => h('input', { type: 'search', class: 'search', placeholder: tr('Search calculators (e.g. land, EMI, GPA)', 'ক্যালকুলেটর খুঁজুন (যেমন: জমি, কিস্তি, জিপিএ)'), 'aria-label': tr('Search', 'খুঁজুন'), oninput: (e) => onq(e.target.value) });
 
+const L2 = (en, bn) => tr(en, bn);
 function home() {
   const body = page('Hisab One');
   const results = h('div', { class: 'tool-grid' });
   const sections = h('div', {});
-  body.append(h('section', { class: 'hero' },
+  const FEATURED = [['family', L2('Income-expense book, budget, shared costs, loans', 'আয়-ব্যয়ের খাতা, বাজেট, খরচ ভাগাভাগি, ধার')], ['business', L2('Sales, profit, receivable-payable, stock', 'বিক্রয়, লাভ, পাওনা-দেনা, মজুদ')], ['money', L2('EMI, DPS, interest, VAT, tax, currency', 'কিস্তি, ডিপিএস, সুদ, ভ্যাট, আয়কর, মুদ্রা')]];
+  const featured = h('div', { class: 'featured' }, FEATURED.map(([id, sub]) => { const c = category(id); return h('a', { class: 'feat-card glass', href: '#/cat/' + id, style: { '--c': c.color } }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('span', { class: 'tool-text' }, h('strong', {}, trL(c.title)), h('small', {}, sub), h('small', { class: 'feat-count' }, fmt().int(byCategory(id).length) + ' ' + tr('calculators', 'টি ক্যালকুলেটর'))), h('span', { class: 'feat-arrow', 'aria-hidden': 'true' }, '→')); }));
+  body.append(h('h2', {}, tr('Main sections', 'প্রধান হিসাব')), featured, h('section', { class: 'hero' },
       h('div', { class: 'hero-text' },
         h('p', { class: 'hero-kicker' }, tr('All your calculations in one place', 'সব হিসাব এক জায়গায়')),
         h('p', { class: 'hero-sub' }, tr('84 calculators for land, inheritance, money, business and daily life. Works offline.', 'জমি, উত্তরাধিকার, টাকা, ব্যবসা ও দৈনন্দিন কাজের ৮৪টি ক্যালকুলেটর। অফলাইনেও চলে।')),
@@ -63,7 +66,7 @@ function home() {
   const favs = favorites.all().map((id) => TOOL_MAP.get(id)).filter(Boolean), rec = recent.all().map((id) => TOOL_MAP.get(id)).filter(Boolean);
   if (favs.length) sections.append(h('h2', {}, tr('Favorites', 'প্রিয়')), h('div', { class: 'tool-grid' }, favs.slice(0, 6).map(toolCard)));
   if (rec.length) sections.append(h('h2', {}, tr('Recently used', 'সম্প্রতি ব্যবহৃত')), h('div', { class: 'tool-grid' }, rec.slice(0, 6).map(toolCard)));
-  sections.append(h('h2', {}, tr('Categories', 'বিভাগ')), h('div', { class: 'cat-grid' }, CATEGORIES.map((c) => h('a', { class: 'cat-card glass', href: '#/cat/' + c.id, style: { '--c': c.color } }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('strong', {}, trL(c.title)), h('small', {}, fmt().int(byCategory(c.id).length) + ' ' + tr('tools', 'টি'))))));
+  sections.append(h('h2', {}, tr('Other categories', 'অন্যান্য বিভাগ')), h('div', { class: 'cat-grid' }, CATEGORIES.filter((c) => !FEATURED.some(([id]) => id === c.id)).map((c) => h('a', { class: 'cat-card glass', href: '#/cat/' + c.id, style: { '--c': c.color } }, h('span', { class: 'cat-icon', 'aria-hidden': 'true' }, c.icon), h('strong', {}, trL(c.title)), h('small', {}, fmt().int(byCategory(c.id).length) + ' ' + tr('tools', 'টি'))))));
 }
 function all() {
   const body = page(tr('All calculators', 'সব ক্যালকুলেটর'));

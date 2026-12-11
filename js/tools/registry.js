@@ -6,9 +6,9 @@ import { businessConstructionTools } from './business.js';
 import { lifeTools } from './life.js';
 
 export const CATEGORIES = [
-  { id: 'family', title: L('Personal & Family Finance', 'ব্যক্তিগত ও পারিবারিক অর্থ'), color: '#EC4899', icon: '👪' },
+  { id: 'family', title: L('Personal Accounts', 'ব্যক্তিগত হিসাব'), color: '#EC4899', icon: '👪' },
   { id: 'business', title: L('Business', 'ব্যবসা'), color: '#F97316', icon: '🏪' },
-  { id: 'money', title: L('Taka & Banking', 'টাকা ও ব্যাংকিং'), color: '#EAB308', icon: '💰' },
+  { id: 'money', title: L('Banking & Taka', 'ব্যাংকিং ও টাকা'), color: '#EAB308', icon: '💰' },
   { id: 'math', title: L('Math', 'গণিত'), color: '#3B82F6', icon: '🧮' },
   { id: 'land', title: L('Land & Property', 'জমি ও সম্পত্তি'), color: '#16A34A', icon: '🌾' },
   { id: 'inheritance', title: L('Inheritance', 'উত্তরাধিকার'), color: '#0D9488', icon: '⚖️' },
