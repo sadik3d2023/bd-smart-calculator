@@ -1,0 +1,18 @@
+/* Printed cash memo / bill (Android-like layout). Paper size comes from memo-<size>.css. */
+@font-face { font-family: NB; src: url(../fonts/noto-bengali-400.woff2) format('woff2'); font-weight: 400; }
+@font-face { font-family: NB; src: url(../fonts/noto-bengali-700.woff2) format('woff2'); font-weight: 700; }
+body { font-family: NB, 'Noto Sans Bengali', system-ui, sans-serif; color: #0f172a; margin: 0; font-size: 13px; }
+.c { text-align: center; } .m { color: #475569; } .t { font-weight: 700; margin: 6px 0; font-size: 1.15em; }
+h1 { margin: 0; font-size: 1.7em; color: #4f46e5; }
+table { width: 100%; border-collapse: collapse; margin: 6px 0; }
+th, td { padding: 3px 4px; text-align: left; vertical-align: top; }
+th { border-bottom: 1px solid #94a3b8; background: #f1f5f9; } td { border-bottom: 1px solid #e2e8f0; }
+td.n, th.n { text-align: right; }
+.tot td { border: none; text-align: right; padding: 1px 4px; } .tot .b td { font-weight: 700; font-size: 1.08em; }
+hr { border: none; border-top: 1px dashed #94a3b8; margin: 6px 0; }
+.row { display: flex; justify-content: space-between; }
+.sig { display: flex; justify-content: space-between; margin-top: 46px; }
+.sig span { border-top: 1px solid #94a3b8; padding-top: 3px; width: 40%; text-align: center; color: #475569; }
+body.roll h1 { color: #000; } body.roll th { background: none; } body.roll td { border-bottom-style: dashed; }
+* { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body.roll .tot td { border: none; }

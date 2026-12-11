@@ -404,4 +404,6 @@ export function customFormulas(t, root) {
   root.appendChild(h('section', { class: 'card glass' }, body)); list();
 }
 
-export const CUSTOM = { basic: (t, r) => keypad(t, r, false), scientific: (t, r) => keypad(t, r, true), smart: smartScreen, unit_converter: unitConverter, currency_convert: currencyScreen, finance_tracker: financeTracker, custom_formula: customFormulas, baki_khata: bakiKhata };
+import { shopScreen } from './shop.js';
+import { financeTracker as personalBook } from './personal.js';
+export const CUSTOM = { shop: shopScreen, basic: (t, r) => keypad(t, r, false), scientific: (t, r) => keypad(t, r, true), smart: smartScreen, unit_converter: unitConverter, currency_convert: currencyScreen, finance_tracker: personalBook, custom_formula: customFormulas, baki_khata: bakiKhata };

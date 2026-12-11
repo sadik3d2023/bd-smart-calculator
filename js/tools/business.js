@@ -25,6 +25,7 @@ function concreteRows(c, o, r, steel = true) {
 const sumRows = (rows, k) => rows.reduce((a, r) => a.plus(r.num(k)), D(0));
 
 export const businessConstructionTools = () => [
+  tool('shop', 'business', L('Shop Management', 'দোকান ব্যবস্থাপনা'), L('Stock, sales memo & print, purchases, suppliers, customers, expenses, profit', 'স্টক, বিক্রি-মেমো ও প্রিন্ট, মাল কেনা, কোম্পানি, কাস্টমার, খরচ, লাভ'), '🏬', null, null, 'shop dokan store pos memo bill invoice print stock inventory product supplier dealer company customer sale purchase becha kena maal'),
   tool('margin_markup', 'business', L('Margin & Markup', 'মার্জিন ও মার্কআপ'), L('Price from cost, margin or markup', 'খরচ থেকে দাম, মার্জিন বা মার্কআপ'), '🏷️', [
     choice('mode', 'Find', 'বের করুন', [opt('both', 'Margin & markup from cost and price', 'খরচ ও দাম থেকে মার্জিন/মার্কআপ'), opt('pmk', 'Price from markup %', 'মার্কআপ % থেকে দাম'), opt('pmg', 'Price from margin %', 'মার্জিন % থেকে দাম')]),
     num('cost', 'Cost', 'খরচ', '', { unit: TK }), num('price', 'Selling price', 'বিক্রয়মূল্য', '', { unit: TK, when: ['mode', ['both']] }),
