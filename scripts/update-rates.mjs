@@ -46,7 +46,7 @@ async function main() {
   } catch (e) { console.warn('WARN', e.message); }
   if (gold) items.gold = gold;
   // Hand-checked values
-  for (const [k, v] of Object.entries(manual.items)) items[k] = { auto: false, date: v.checked, values: { [v.tool]: v.values }, extra: v.extra ?? null, source: v.source, source_bn: v.source_bn ?? v.source };
+  for (const [k, v] of Object.entries(manual.items)) items[k] = { auto: false, date: v.checked, values: Object.fromEntries([].concat(v.tool).map((t) => [t, v.values])), extra: v.extra ?? null, source: v.source, source_bn: v.source_bn ?? v.source };
 
   const out = { version: 1, items };
   const before = JSON.stringify(prev.items ?? {}), after = JSON.stringify(items);

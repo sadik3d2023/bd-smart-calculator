@@ -12,7 +12,7 @@ import { syncRates, lastSync } from './rates.js';
 import { aiReady } from './ai.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.4.0';
+export const VERSION = '1.5.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -248,7 +248,7 @@ function pinSetup() {
 function privacy() {
   const body = page(tr('Privacy policy', 'গোপনীয়তা নীতি'), { back: true });
   const P = [
-    ['All calculations run in your browser. Inputs, history, favorites, entries, the due book and formulas are stored only in this browser\'s local storage.', 'সব হিসাব আপনার ব্রাউজারেই হয়। ইনপুট, ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র শুধু এই ব্রাউজারের লোকাল স্টোরেজে থাকে।'],
+    ['All calculations run in your browser. Inputs, history, favorites, entries, the due book and formulas are stored only in this browser\'s local storage. Daily rates are downloaded from this site; AI answers send only your question to Google, and only if you add your own key.', 'সব হিসাব আপনার ব্রাউজারেই হয়। ইনপুট, ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র শুধু এই ব্রাউজারের লোকাল স্টোরেজে থাকে। দৈনিক রেট এই সাইট থেকে নামানো হয়; AI উত্তর চালু করলে শুধু আপনার প্রশ্ন গুগলে যায়, তাও নিজের কী যোগ করলে।'],
     ['The app has no account, no analytics, no ads and no tracking. Nothing is uploaded.', 'অ্যাপে কোনো অ্যাকাউন্ট, অ্যানালিটিক্স, বিজ্ঞাপন বা ট্র্যাকিং নেই। কিছুই আপলোড হয় না।'],
     ['Network is used only when you tap "Refresh rates" in the Currency Converter (request to open.er-api.com, which sees your IP address like any website).', 'নেটওয়ার্ক শুধু মুদ্রা রূপান্তরে "হার রিফ্রেশ" চাপলে ব্যবহৃত হয় (open.er-api.com এ অনুরোধ যায়, যা অন্য যেকোনো ওয়েবসাইটের মতো আপনার আইপি ঠিকানা দেখে)।'],
     ['Voice input uses your browser\'s speech recognition, which may send audio to the browser vendor\'s service. It only starts when you tap the microphone.', 'ভয়েস ইনপুট আপনার ব্রাউজারের স্পিচ রিকগনিশন ব্যবহার করে, যা ব্রাউজার নির্মাতার সেবায় অডিও পাঠাতে পারে। মাইক্রোফোন চাপলেই কেবল চালু হয়।'],

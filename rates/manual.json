@@ -1,5 +1,5 @@
 {
-  "_readme": "Rates that change only by government or company notice. Edit a value and its 'checked' date when it changes; the daily job copies them into rates.json. Do not put estimates here.",
+  "_readme": "Rates that change only by government or company notice. Edit a value and its 'checked' date when it changes; the daily job copies them into rates.json. Do not put estimates here. 'tool' may be one calculator id or a list of ids.",
   "items": {
     "electricity": {
       "tool": "electricity_bill",
@@ -18,7 +18,10 @@
       "checked": "2026-12-11"
     },
     "fuel": {
-      "tool": "fuel_cost",
+      "tool": [
+        "fuel_cost",
+        "travel_cost"
+      ],
       "values": {
         "p": "165"
       },
