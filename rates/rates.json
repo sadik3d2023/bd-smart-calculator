@@ -19,7 +19,8 @@
     "trad": 136527,
     "silver22": null
    },
-   "source": "BAJUS price per bhori, read from goldpricebd.bd"
+   "source": "BAJUS price per bhori, read from goldpricebd.bd",
+   "source_bn": "বাজুস নির্ধারিত প্রতি ভরির দাম, goldpricebd.bd থেকে নেওয়া"
   },
   "electricity": {
    "auto": false,
@@ -97,5 +98,5 @@
    "source_bn": "সাধারণ ভ্যাট হার ১৫%"
   }
  },
- "generated": "2026-12-11T09:17:05.941Z"
+ "generated": "2026-12-11T09:17:28.073Z"
 }
