@@ -1,0 +1,25 @@
+name: Deploy to Firebase Hosting (hisab-one.web.app)
+on:
+  # Automatic triggers (push to main, after "Update rates") are switched on once Google Cloud access is set up.
+  workflow_dispatch:
+permissions:
+  contents: read
+  id-token: write   # keyless login to Google Cloud (Workload Identity Federation)
+concurrency: firebase-hosting
+jobs:
+  deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node --test tests/*.test.mjs
+      - uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: projects/PROJECT_NUMBER/locations/global/workloadIdentityPools/github/providers/github
+          service_account: hosting-deploy@hisab-one.iam.gserviceaccount.com
+      - run: npx --yes firebase-tools@15 deploy --only hosting --project hisab-one --non-interactive
