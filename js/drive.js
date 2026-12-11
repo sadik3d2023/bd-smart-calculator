@@ -1,0 +1,117 @@
+// Optional backup to the user's own Google Drive, in the hidden app folder only this app can open (scope drive.appdata).
+// Nothing is sent until the user signs in with Google and approves on Google's own screen. No server, no API key, no secret:
+// the OAuth client ID below is public by design. Google Identity Services is loaded only when the user taps Sign in.
+import { settings, saveSettings, backupSnapshot, restoreBackup } from './store.js';
+
+export const CLIENT_ID = '223618355730-e0a22l56jnabo8lkcd518pa7arl7r0c2.apps.googleusercontent.com';
+export const SCOPE = 'https://www.googleapis.com/auth/drive.appdata';
+export const FILE_NAME = 'hisab-one-backup.json';
+export const BOUNDARY = 'hisab-one-boundary-7f3a';
+const API = 'https://www.googleapis.com';
+const TOKEN_KEY = 'bdsc.driveToken';
+
+export const listUrl = () => `${API}/drive/v3/files?spaces=appDataFolder&fields=${encodeURIComponent('files(id,modifiedTime,size)')}&q=${encodeURIComponent(`name = '${FILE_NAME}' and trashed = false`)}`;
+export const multipartBody = (content) =>
+  `--${BOUNDARY}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` +
+  JSON.stringify({ name: FILE_NAME, parents: ['appDataFolder'], mimeType: 'application/json' }) + '\r\n' +
+  `--${BOUNDARY}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n` + content + `\r\n--${BOUNDARY}--`;
+
+export class DriveError extends Error { constructor(code, msg) { super(msg); this.code = code; } }
+
+// Access tokens last about an hour; kept only for this tab session.
+function token() {
+  try { const t = JSON.parse(sessionStorage.getItem(TOKEN_KEY)); return t && t.exp > Date.now() + 60_000 ? t.t : null; } catch { return null; }
+}
+const saveToken = (t, sec) => { try { sessionStorage.setItem(TOKEN_KEY, JSON.stringify({ t, exp: Date.now() + (sec || 3600) * 1000 })); } catch { /* private mode */ } };
+export const hasToken = () => !!token();
+
+let gisPromise;
+function loadGis() {
+  if (window.google?.accounts?.oauth2) return Promise.resolve();
+  gisPromise ||= new Promise((res, rej) => {
+    const s = document.createElement('script');
+    s.src = 'https://accounts.google.com/gsi/client'; s.async = true;
+    s.onload = () => res(); s.onerror = () => { gisPromise = null; rej(new DriveError(0, 'LOAD')); };
+    document.head.appendChild(s);
+  });
+  return gisPromise;
+}
+
+/** Loads Google's script early (on screens that offer sign-in) so the window opens directly from the tap. */
+export const preload = () => { loadGis().catch(() => {}); };
+
+/** Opens Google's sign-in and permission window. Must be called from a tap. Resolves with {email, name}. */
+export async function signIn() {
+  await loadGis();
+  const t = await new Promise((res, rej) => {
+    const client = window.google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID, scope: SCOPE, hint: settings.driveEmail || undefined,
+      callback: (r) => (r.error ? rej(new DriveError(-1, r.error)) : res(r)),
+      error_callback: (e) => rej(new DriveError(-1, e?.type || 'CANCELLED')),
+    });
+    client.requestAccessToken({ prompt: settings.driveEmail ? '' : 'consent' });
+  });
+  if (!window.google.accounts.oauth2.hasGrantedAllScopes(t, SCOPE)) throw new DriveError(-1, 'SCOPE');
+  saveToken(t.access_token, Number(t.expires_in));
+  const me = await call('GET', `${API}/drive/v3/about?fields=${encodeURIComponent('user(displayName,emailAddress)')}`);
+  const email = me?.user?.emailAddress; if (!email) throw new DriveError(0, 'NO_USER');
+  saveSettings({ driveEmail: email, driveName: me.user.displayName || null });
+  return { email, name: me.user.displayName || null };
+}
+
+async function call(method, url, body, type, raw = false) {
+  const t = token(); if (!t) throw new DriveError(401, 'AUTH');
+  const res = await fetch(url, { method, headers: { Authorization: 'Bearer ' + t, ...(body != null ? { 'Content-Type': type || 'application/json' } : {}) }, body });
+  if (res.status === 401) { sessionStorage.removeItem(TOKEN_KEY); throw new DriveError(401, 'AUTH'); }
+  if (!res.ok) { let m = 'HTTP ' + res.status; try { m = (await res.json()).error?.message || m; } catch { /* not JSON */ } throw new DriveError(res.status, m); }
+  if (res.status === 204) return null;
+  return raw ? res.text() : res.json();
+}
+
+export async function remoteInfo() { const r = await call('GET', listUrl()); return r?.files?.[0] || null; }
+
+/** Uploads the current backup; with force=false skips when nothing changed. Returns true when uploaded. */
+export async function backupNow(force = true) {
+  if (!settings.driveEmail) return false;
+  const { text, sum } = await backupSnapshot();
+  if (!force && sum === settings.driveHash) return false;
+  const f = await remoteInfo();
+  if (!f) await call('POST', `${API}/upload/drive/v3/files?uploadType=multipart&fields=id`, multipartBody(text), `multipart/related; boundary=${BOUNDARY}`);
+  else await call('PATCH', `${API}/upload/drive/v3/files/${f.id}?uploadType=media&fields=id`, text, 'application/json; charset=UTF-8');
+  saveSettings({ driveLast: Date.now(), driveHash: sum });
+  return true;
+}
+
+let autoBusy = false;
+/** Quiet backup while the Google session is valid: at most every 5 minutes and only if something changed. */
+export async function autoBackup() {
+  if (autoBusy || !settings.driveEmail || !settings.driveAuto || !token()) return;
+  if (settings.driveLast && Date.now() - settings.driveLast < 5 * 60_000) return;
+  autoBusy = true;
+  try { await backupNow(false); } catch { /* try again later */ } finally { autoBusy = false; }
+}
+
+/** Downloads the Drive backup and replaces this browser's data with it. Returns the count, or null if none. */
+export async function restore() {
+  const f = await remoteInfo(); if (!f) return null;
+  const text = await call('GET', `${API}/drive/v3/files/${f.id}?alt=media`, undefined, undefined, true);
+  const n = await restoreBackup(text);
+  const { sum } = await backupSnapshot();
+  saveSettings({ driveHash: sum, driveLast: Date.now() });
+  return n;
+}
+
+export async function deleteRemote() {
+  const f = await remoteInfo(); if (!f) return false;
+  await call('DELETE', `${API}/drive/v3/files/${f.id}`);
+  saveSettings({ driveLast: 0, driveHash: null });
+  return true;
+}
+
+/** Removes the app's Google access and forgets the account here. The Drive file stays. */
+export async function signOut() {
+  const t = token();
+  if (t) { try { await loadGis(); await new Promise((res) => window.google.accounts.oauth2.revoke(t, res)); } catch { /* offline */ } }
+  try { sessionStorage.removeItem(TOKEN_KEY); } catch { /* ignore */ }
+  saveSettings({ driveEmail: null, driveName: null, driveLast: 0, driveHash: null });
+}

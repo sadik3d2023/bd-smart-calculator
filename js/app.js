@@ -10,9 +10,11 @@ import { reportText } from './export.js';
 import { khataBalance } from './engine/khata.js';
 import { syncRates, lastSync } from './rates.js';
 import { aiReady } from './ai.js';
+import * as drive from './drive.js';
+import { isEmpty } from './store.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.5.0';
+export const VERSION = '1.6.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -184,6 +186,83 @@ function khataPage() {
     h('p', { class: 'muted' }, tr('Due and EMI reminders with notifications are in the Android app.', 'নোটিফিকেশনসহ বকেয়া ও কিস্তির রিমাইন্ডার Android অ্যাপে আছে।')));
 }
 
+// ── Google sign-in and Drive backup (optional) ──
+const driveErr = (e) => e?.code === -1 ? tr('Sign-in was cancelled.', 'সাইন ইন বাতিল হয়েছে।')
+  : e?.code === 401 ? tr('Google needs you to sign in again', 'Google আবার সাইন ইন চাইছে')
+  : e?.message === 'CHECKSUM' ? tr('Backup is damaged (checksum mismatch)', 'ব্যাকআপ ক্ষতিগ্রস্ত (চেকসাম মেলেনি)')
+  : tr('Google sign-in or Drive did not respond. Check the internet and try again.', 'Google সাইন ইন বা ড্রাইভ সাড়া দেয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন।');
+const dateText = (ms) => new Date(ms).toLocaleString(settings.lang === 'bn' ? 'bn-BD' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+/** After signing in: offer the Drive backup when this browser is still empty, otherwise make the first backup. */
+async function afterSignIn() {
+  let f = null;
+  try { if (isEmpty()) f = await drive.remoteInfo(); } catch { /* ignore */ }
+  if (f) {
+    const ok = await confirmDialog(tr('Backup found in your Drive', 'আপনার ড্রাইভে ব্যাকআপ পাওয়া গেছে'),
+      tr(`A backup from ${dateText(Date.parse(f.modifiedTime))} was found. Bring it to this browser?`, `${dateText(Date.parse(f.modifiedTime))} তারিখের একটি ব্যাকআপ পাওয়া গেছে। এই ব্রাউজারে ফিরিয়ে আনবেন?`),
+      tr('Restore', 'ফিরিয়ে আনুন'), tr('Skip', 'বাদ দিন'));
+    if (ok) { try { const n = await drive.restore(); toast(tr(`Restored ${n} calculations`, `${fmt().int(n)}টি হিসাব ফেরানো হয়েছে`)); } catch (e) { toast(driveErr(e)); } return; }
+  }
+  try { if (await drive.backupNow()) toast(tr('Backed up to Google Drive', 'Google Drive-এ ব্যাকআপ হয়েছে')); } catch (e) { toast(driveErr(e)); }
+}
+async function googleSignIn(after) {
+  try { await drive.signIn(); saveSettings({ googleOffered: true }); await afterSignIn(); } catch (e) { toast(driveErr(e)); }
+  after?.();
+}
+const G_POINTS = () => [
+  ['☁️', tr('Automatic backup of history, khata, income-expense, formulas and settings', 'ইতিহাস, বাকির খাতা, আয়-ব্যয়, সূত্র ও সেটিংসের স্বয়ংক্রিয় ব্যাকআপ')],
+  ['📱', tr('Get everything back on another phone or browser by signing in again', 'অন্য ফোন বা ব্রাউজারে আবার সাইন ইন করলেই সব ফিরে পাবেন')],
+  ['🔒', tr('Saved in a hidden app folder of your Drive. Only this app can open it, not us.', 'আপনার ড্রাইভের একটি গোপন অ্যাপ-ফোল্ডারে থাকে। শুধু এই অ্যাপ খুলতে পারে, আমরাও দেখতে পারি না।')],
+  ['🆓', tr('Free. The app still works fully without signing in.', 'সম্পূর্ণ ফ্রি। সাইন ইন না করলেও অ্যাপ পুরোপুরি চলবে।')],
+];
+/** First open: offer Google sign-in once (skippable). */
+function googleWelcome() {
+  if (settings.googleOffered || settings.driveEmail) return;
+  drive.preload();
+  dialog(tr('Sign in with Google', 'Google দিয়ে সাইন ইন করুন'), h('div', { class: 'g-welcome' },
+    h('p', {}, tr('Keep all your calculations safe in your own Google Drive.', 'আপনার সব হিসাব নিজের Google Drive-এ নিরাপদে রাখুন।')),
+    h('ul', { class: 'g-points' }, G_POINTS().map(([i, t]) => h('li', {}, h('span', { 'aria-hidden': 'true' }, i), ' ', t)))), {
+    actions: [
+      { label: tr('Not now', 'এখন না'), onClick: () => saveSettings({ googleOffered: true }) },
+      { label: tr('Sign in with Google', 'Google দিয়ে সাইন ইন'), primary: true, onClick: () => { saveSettings({ googleOffered: true }); googleSignIn(() => { if (location.hash.startsWith('#/settings')) settingsPage(); }); } },
+    ] });
+}
+function driveSection() {
+  const busy = (btn, job) => async () => { btn.disabled = true; try { await job(); } catch (e) { toast(driveErr(e)); if (e?.code === 401) await googleSignIn(); } btn.disabled = false; settingsPage(); };
+  const sec = h('section', { class: 'card glass' }, h('h2', {}, tr('Google account and Drive backup', 'Google অ্যাকাউন্ট ও ড্রাইভ ব্যাকআপ')));
+  if (!drive.hasToken()) drive.preload(); // Google's script must be ready so the sign-in window opens straight from the tap
+  if (!settings.driveEmail) {
+    sec.append(h('p', { class: 'muted' }, tr('Not signed in. Sign in to back up automatically to your own Google Drive.', 'সাইন ইন করা নেই। নিজের Google Drive-এ স্বয়ংক্রিয় ব্যাকআপের জন্য সাইন ইন করুন।')),
+      h('ul', { class: 'g-points' }, G_POINTS().map(([i, t]) => h('li', {}, h('span', { 'aria-hidden': 'true' }, i), ' ', t))),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => googleSignIn(settingsPage) }, '🔐 ', tr('Sign in with Google', 'Google দিয়ে সাইন ইন'))));
+    return sec;
+  }
+  const b = (label, cls, job) => { const el = h('button', { class: 'btn ' + cls }, label); el.onclick = busy(el, job); return el; };
+  sec.append(
+    h('p', {}, h('strong', {}, tr('Signed in as ', 'সাইন ইন: ') + (settings.driveName || settings.driveEmail)), settings.driveName ? h('span', { class: 'muted' }, ' · ' + settings.driveEmail) : null),
+    h('p', { class: 'muted' }, settings.driveLast ? tr('Last backup: ', 'শেষ ব্যাকআপ: ') + dateText(settings.driveLast) : tr('No Drive backup yet', 'এখনও ড্রাইভ ব্যাকআপ হয়নি')),
+    h('div', { class: 'field switch' }, h('input', { type: 'checkbox', role: 'switch', id: 's_driveAuto', checked: settings.driveAuto, onchange: (e) => saveSettings({ driveAuto: e.target.checked }) }),
+      h('label', { for: 's_driveAuto' }, tr('Automatic Drive backup (while signed in, when you leave the page)', 'স্বয়ংক্রিয় ড্রাইভ ব্যাকআপ (সাইন ইন থাকা অবস্থায়, পেজ ছাড়লে)'))),
+    ...(drive.hasToken() ? [] : [h('p', { class: 'muted' }, tr('In the browser Google keeps you connected for about an hour; tap Back up now to connect again.', 'ব্রাউজারে Google প্রায় এক ঘণ্টা যুক্ত রাখে; আবার যুক্ত হতে "এখনই ব্যাকআপ" চাপুন।'))]),
+    h('div', { class: 'actions' },
+      b('☁️ ' + tr('Back up now', 'এখনই ব্যাকআপ'), 'primary', async () => { if (!drive.hasToken()) await drive.signIn(); await drive.backupNow(); toast(tr('Backed up to Google Drive', 'Google Drive-এ ব্যাকআপ হয়েছে')); }),
+      b('⬇ ' + tr('Restore from Drive', 'ড্রাইভ থেকে ফিরিয়ে আনুন'), 'ghost', async () => {
+        if (!(await confirmDialog(tr('Restore from Drive?', 'ড্রাইভ থেকে ফেরাবেন?'), tr('Your current history, favorites, entries, due book and formulas in this browser will be replaced by the Drive backup.', 'এই ব্রাউজারের বর্তমান ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র ড্রাইভের ব্যাকআপ দিয়ে প্রতিস্থাপিত হবে।'), tr('Restore', 'ফেরান'), tr('Cancel', 'বাতিল'), true))) return;
+        if (!drive.hasToken()) await drive.signIn();
+        const n = await drive.restore();
+        toast(n == null ? tr('No backup found in this Google Drive', 'এই Google Drive-এ কোনো ব্যাকআপ নেই') : tr(`Restored ${n} calculations`, `${fmt().int(n)}টি হিসাব ফেরানো হয়েছে`));
+      }),
+      b(tr('Delete Drive backup', 'ড্রাইভের ব্যাকআপ মুছুন'), 'danger', async () => {
+        if (!(await confirmDialog(tr('Delete Drive backup?', 'ড্রাইভের ব্যাকআপ মুছবেন?'), tr('The backup file in your Google Drive will be deleted. Data in this browser stays. This cannot be undone.', 'আপনার Google Drive-এর ব্যাকআপ ফাইল মুছে যাবে। এই ব্রাউজারের ডেটা থাকবে। এটি আর ফেরানো যাবে না।'), tr('Delete', 'মুছুন'), tr('Cancel', 'বাতিল'), true))) return;
+        if (!drive.hasToken()) await drive.signIn();
+        toast(await drive.deleteRemote() ? tr('Drive backup deleted', 'ড্রাইভের ব্যাকআপ মুছে ফেলা হয়েছে') : tr('No backup found in this Google Drive', 'এই Google Drive-এ কোনো ব্যাকআপ নেই'));
+      }),
+      b(tr('Sign out', 'সাইন আউট'), 'ghost', async () => {
+        if (!(await confirmDialog(tr('Sign out?', 'সাইন আউট করবেন?'), tr('Automatic backup will stop. Your Drive backup and the data in this browser stay.', 'স্বয়ংক্রিয় ব্যাকআপ বন্ধ হবে। ড্রাইভের ব্যাকআপ ও এই ব্রাউজারের ডেটা থেকে যাবে।'), tr('Sign out', 'সাইন আউট'), tr('Cancel', 'বাতিল')))) return;
+        await drive.signOut();
+      })));
+  return sec;
+}
+
 // ── Settings ──
 function settingsPage() {
   const body = page(tr('Settings', 'সেটিংস'));
@@ -225,8 +304,9 @@ function settingsPage() {
     h('section', { class: 'card glass' }, h('h2', {}, tr('Security', 'নিরাপত্তা')),
       h('p', { class: 'muted' }, settings.lock ? tr('App lock is ON. The PIN is stored only as a salted hash on this device.', 'অ্যাপ লক চালু। পিন শুধু এই ডিভাইসে লবণযুক্ত হ্যাশ হিসেবে থাকে।') : tr('Protect the app with a 4–8 digit PIN.', '৪–৮ অঙ্কের পিন দিয়ে অ্যাপ সুরক্ষিত করুন।')),
       h('div', { class: 'actions' }, settings.lock ? [h('button', { class: 'btn ghost', onclick: pinSetup }, tr('Change PIN', 'পিন বদলান')), h('button', { class: 'btn danger', onclick: () => { saveSettings({ lock: false, pinHash: null, pinSalt: null }); settingsPage(); } }, tr('Turn off lock', 'লক বন্ধ করুন'))] : h('button', { class: 'btn primary', onclick: pinSetup }, tr('Set PIN', 'পিন সেট করুন')))),
+    driveSection(),
     h('section', { class: 'card glass' }, h('h2', {}, tr('Backup & restore', 'ব্যাকআপ ও রিস্টোর')),
-      h('p', { class: 'muted' }, tr('All data stays in this browser. A backup is a JSON file you save yourself; nothing is uploaded. The PIN is never included.', 'সব তথ্য এই ব্রাউজারেই থাকে। ব্যাকআপ হলো একটি JSON ফাইল যা আপনি নিজে সংরক্ষণ করেন; কিছুই আপলোড হয় না। পিন কখনো অন্তর্ভুক্ত হয় না।')),
+      h('p', { class: 'muted' }, tr('A backup file is saved only where you choose. The PIN is never included.', 'ব্যাকআপ ফাইল শুধু আপনার বেছে নেওয়া জায়গায় সংরক্ষিত হয়। পিন কখনো অন্তর্ভুক্ত হয় না।')),
       h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: async () => download(`bd-smart-calculator-backup-${new Date().toISOString().slice(0, 10)}.json`, await makeBackup(), 'application/json') }, '⬇ ', tr('Save backup', 'ব্যাকআপ সংরক্ষণ')),
         h('button', { class: 'btn ghost', onclick: () => fileIn.click() }, '⬆ ', tr('Restore backup', 'ব্যাকআপ ফেরান')), fileIn)),
     h('section', { class: 'card glass' }, h('h2', {}, tr('About', 'সম্পর্কে')),
@@ -248,7 +328,7 @@ function pinSetup() {
 function privacy() {
   const body = page(tr('Privacy policy', 'গোপনীয়তা নীতি'), { back: true });
   const P = [
-    ['All calculations run in your browser. Inputs, history, favorites, entries, the due book and formulas are stored only in this browser\'s local storage. Daily rates are downloaded from this site; AI answers send only your question to Google, and only if you add your own key.', 'সব হিসাব আপনার ব্রাউজারেই হয়। ইনপুট, ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র শুধু এই ব্রাউজারের লোকাল স্টোরেজে থাকে। দৈনিক রেট এই সাইট থেকে নামানো হয়; AI উত্তর চালু করলে শুধু আপনার প্রশ্ন গুগলে যায়, তাও নিজের কী যোগ করলে।'],
+    ['All calculations run in your browser. Inputs, history, favorites, entries, the due book and formulas are stored only in this browser\'s local storage. Daily rates are downloaded from this site; AI answers send only your question to Google, and only if you add your own key. If you sign in with Google, a backup is kept in a hidden app folder of your own Google Drive.', 'সব হিসাব আপনার ব্রাউজারেই হয়। ইনপুট, ইতিহাস, প্রিয়, এন্ট্রি, বাকির খাতা ও সূত্র শুধু এই ব্রাউজারের লোকাল স্টোরেজে থাকে। দৈনিক রেট এই সাইট থেকে নামানো হয়; AI উত্তর চালু করলে শুধু আপনার প্রশ্ন গুগলে যায়, তাও নিজের কী যোগ করলে। Google দিয়ে সাইন ইন করলে আপনার নিজের Google Drive-এর গোপন অ্যাপ-ফোল্ডারে ব্যাকআপ থাকে।'],
     ['The app has no account, no analytics, no ads and no tracking. Nothing is uploaded.', 'অ্যাপে কোনো অ্যাকাউন্ট, অ্যানালিটিক্স, বিজ্ঞাপন বা ট্র্যাকিং নেই। কিছুই আপলোড হয় না।'],
     ['Network is used only when you tap "Refresh rates" in the Currency Converter (request to open.er-api.com, which sees your IP address like any website).', 'নেটওয়ার্ক শুধু মুদ্রা রূপান্তরে "হার রিফ্রেশ" চাপলে ব্যবহৃত হয় (open.er-api.com এ অনুরোধ যায়, যা অন্য যেকোনো ওয়েবসাইটের মতো আপনার আইপি ঠিকানা দেখে)।'],
     ['Voice input uses your browser\'s speech recognition, which may send audio to the browser vendor\'s service. It only starts when you tap the microphone.', 'ভয়েস ইনপুট আপনার ব্রাউজারের স্পিচ রিকগনিশন ব্যবহার করে, যা ব্রাউজার নির্মাতার সেবায় অডিও পাঠাতে পারে। মাইক্রোফোন চাপলেই কেবল চালু হয়।'],
@@ -306,6 +386,8 @@ function route() {
 window.addEventListener('hashchange', route);
 applyLook(); route();
 // Daily online rates: refresh in the background; reopen an untouched calculator page so it shows the new values.
+setTimeout(() => { if (unlocked) googleWelcome(); }, 600);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') drive.autoBackup(); });
 { const before = lastSync(); syncRates().then(() => { if (lastSync() !== before && location.hash.startsWith('#/tool/') && !document.querySelector('.result-slot > *')) route(); }); }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

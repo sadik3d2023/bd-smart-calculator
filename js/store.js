@@ -8,7 +8,10 @@ export const DEFAULT_SETTINGS = {
   decimalSqFt: '435.6', kathaSqFt: '720', kathaPerBigha: '20', hijriAdjust: 0, haptics: true, sound: false,
   lock: false, pinHash: null, pinSalt: null, autoRates: true,
   aiKey: null, aiModel: null, aiConsent: false,
+  // Optional Google Drive backup (account shown in Settings; never part of a backup)
+  driveEmail: null, driveName: null, driveAuto: true, driveLast: 0, driveHash: null, googleOffered: false,
 };
+const PRIVATE = ['pinHash', 'pinSalt', 'lock', 'aiKey', 'aiModel', 'aiConsent', 'driveEmail', 'driveName', 'driveAuto', 'driveLast', 'driveHash', 'googleOffered'];
 const listeners = new Set();
 export const settings = { ...DEFAULT_SETTINGS, ...read('settings', {}) };
 export function saveSettings(patch) { Object.assign(settings, patch); write('settings', settings); listeners.forEach((f) => f(settings)); }
@@ -68,20 +71,26 @@ async function sha256(text) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
-export async function makeBackup() {
-  const { pinHash, pinSalt, lock, aiKey, aiModel, aiConsent, ...safeSettings } = settings;
+export async function makeBackup() { return (await backupSnapshot()).text; }
+/** Backup text plus the checksum of its contents (unchanged data gives the same checksum). */
+export async function backupSnapshot() {
+  const safeSettings = Object.fromEntries(Object.entries(settings).filter(([k]) => !PRIVATE.includes(k)));
   const data = { settings: safeSettings, history: history.all(), favorites: favorites.all(), tracker: tracker.all(), formulas: formulas.all(), customers: khata.customers(), customerTxns: khata.txns() };
   const payload = JSON.stringify(data);
-  return JSON.stringify({ app: 'bangladesh-smart-calculator-web', format: 1, created: new Date().toISOString(), sha256: await sha256(payload), data: payload }, null, 1);
+  const sum = await sha256(payload);
+  return { text: JSON.stringify({ app: 'bangladesh-smart-calculator-web', format: 1, created: new Date().toISOString(), sha256: sum, data: payload }, null, 1), sum };
 }
+/** True when nothing has been saved in this browser yet. */
+export const isEmpty = () => !history.all().length && !tracker.all().length && !khata.customers().length && !formulas.all().length;
 export async function restoreBackup(text) {
   let obj; try { obj = JSON.parse(text); } catch { throw new Error('NOT_JSON'); }
   if (obj?.app !== 'bangladesh-smart-calculator-web' || typeof obj.data !== 'string') throw new Error('NOT_BACKUP');
   if ((await sha256(obj.data)) !== obj.sha256) throw new Error('CHECKSUM');
   const d = JSON.parse(obj.data);
   if (!Array.isArray(d.history)) throw new Error('NOT_BACKUP');
-  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt, aiKey: settings.aiKey, aiModel: settings.aiModel, aiConsent: settings.aiConsent };
-  saveSettings({ ...DEFAULT_SETTINGS, ...(d.settings || {}), ...keep });
+  const keep = Object.fromEntries(PRIVATE.map((k) => [k, settings[k]]));
+  const incoming = Object.fromEntries(Object.entries(d.settings || {}).filter(([k]) => !PRIVATE.includes(k)));
+  saveSettings({ ...DEFAULT_SETTINGS, ...incoming, ...keep });
   write('history', d.history.slice(0, MAX_HISTORY)); write('favorites', d.favorites || []);
   write('tracker', d.tracker || []); write('formulas', d.formulas || []);
   write('khata.customers', d.customers || []); write('khata.txns', d.customerTxns || []);

@@ -298,3 +298,8 @@ input:focus, select:focus, textarea:focus { background: var(--field); box-shadow
 .rates-line.stale { background: color-mix(in srgb, var(--err) 12%, transparent); }
 .ai-text { white-space: pre-wrap; line-height: 1.7; }
 .steps-list { padding-left: 20px; line-height: 1.7; }
+
+/* Google sign-in and Drive backup */
+.g-points { list-style: none; padding: 0; margin: 8px 0 4px; display: grid; gap: 8px; }
+.g-points li { display: flex; gap: 8px; align-items: flex-start; line-height: 1.45; }
+.g-welcome p { margin: 0 0 6px; }
