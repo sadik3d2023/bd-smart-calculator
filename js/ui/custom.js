@@ -3,6 +3,32 @@ import { h, clear, toast, dialog, confirmDialog, vibrate } from './dom.js';
 import { tr, trL, ctx, fmt } from './ctx.js';
 import { settings, saveSettings, history, recent, tracker, formulas, rates, khata, toolState } from '../store.js';
 import { khataBalance, waNumber, reminderText } from '../engine/khata.js';
+import { aiReady, askAI, setupKey } from '../ai.js';
+import { syncRates } from '../rates.js';
+
+/** Plain-text rendering of an AI answer (no HTML from the network is ever inserted). */
+const aiText = (s) => s.replace(/^#{1,6}\s*/gm, '').replace(/\*\*(.+?)\*\*/g, '$1').replace(/^\s*[*-]\s+/gm, '• ');
+
+/** Dialog to add the user's own free Gemini key, with an explicit consent checkbox. */
+export function aiSetupDialog(onDone) {
+  let key = settings.aiKey || '', agree = !!settings.aiConsent; const err = h('p', { class: 'error' });
+  dialog(tr('AI answers (free, with your own key)', 'AI উত্তর (ফ্রি, আপনার নিজের কী দিয়ে)'), h('div', {},
+    h('ol', { class: 'steps-list' },
+      h('li', {}, tr('Open ', 'খুলুন: '), h('a', { href: 'https://aistudio.google.com/apikey', target: '_blank', rel: 'noopener' }, 'aistudio.google.com/apikey'), tr(' and sign in with your Google account.', ' এবং আপনার গুগল অ্যাকাউন্ট দিয়ে সাইন ইন করুন।')),
+      h('li', {}, tr('Tap "Create API key" and copy it. The free tier needs no card.', '"Create API key" চেপে কী কপি করুন। ফ্রি ব্যবহারে কোনো কার্ড লাগে না।')),
+      h('li', {}, tr('Paste it below.', 'নিচে পেস্ট করুন।'))),
+    h('label', { class: 'field' }, tr('Gemini API key', 'Gemini API কী'), h('input', { type: 'password', autocomplete: 'off', value: key, oninput: (e) => { key = e.target.value; } })),
+    h('div', { class: 'field switch' }, h('input', { type: 'checkbox', id: 'ai_ok', checked: agree, onchange: (e) => { agree = e.target.checked; } }),
+      h('label', { for: 'ai_ok' }, tr('I agree that my questions (not my saved data) are sent to Google Gemini to get an answer. On the free tier Google may use them to improve its products, so I will not type personal details.', 'আমি রাজি যে উত্তর পেতে আমার প্রশ্ন (সংরক্ষিত তথ্য নয়) গুগল Gemini-তে পাঠানো হবে। ফ্রি ব্যবহারে গুগল এগুলো তাদের সেবা উন্নত করতে ব্যবহার করতে পারে, তাই আমি ব্যক্তিগত তথ্য লিখব না।'))),
+    h('p', { class: 'muted' }, tr('The key is kept only on this device and is never included in backups.', 'কী শুধু এই ডিভাইসে থাকে, ব্যাকআপে যায় না।')), err),
+  { actions: [{ label: tr('Cancel', 'বাতিল') }, { label: tr('Save', 'সংরক্ষণ'), primary: true, onClick: (close) => {
+    if (!agree) { err.textContent = tr('Please tick the agreement first', 'আগে সম্মতির ঘরে টিক দিন'); return false; }
+    err.textContent = tr('Checking the key…', 'কী যাচাই হচ্ছে…');
+    setupKey(key).then(() => { saveSettings({ aiConsent: true }); toast(tr('AI answers are on', 'AI উত্তর চালু হয়েছে')); close(); onDone?.(); })
+      .catch((e) => { err.textContent = e.message === 'FORMAT' ? tr('This does not look like an API key', 'এটি সঠিক API কী মনে হচ্ছে না') : e.message === 'NO_MODEL' ? tr('No usable Gemini model for this key', 'এই কী দিয়ে ব্যবহারযোগ্য Gemini মডেল নেই') : tr('Key not accepted: ', 'কী গ্রহণ হয়নি: ') + e.message; });
+    return false;
+  } }] });
+}
 import { evaluate, EvalError, toFraction, D, parseNumber } from '../engine/core.js';
 import { smartParse } from '../engine/smart.js';
 import { UNIT_CATEGORIES, UNITS, convertUnit, toISO, todayUTC } from '../engine/life.js';
@@ -85,18 +111,39 @@ export function smartScreen(t, root, initial = '') {
     const q = input.value.trim(); if (!q) return;
     const c = ctx(), r = smartParse(q, c.land);
     clear(outEl);
-    if (!r.ok) { outEl.appendChild(h('p', { class: 'error card glass', role: 'alert' }, tr(r.en, r.bn))); return; }
+    if (!r.ok) {
+      if (aiReady()) return ai(q);
+      outEl.appendChild(h('div', { class: 'card glass', role: 'alert' }, h('p', { class: 'error' }, tr(r.en, r.bn)),
+        h('p', { class: 'muted' }, tr('For any other question, turn on free AI answers with your own Google key.', 'অন্য যেকোনো প্রশ্নের জন্য নিজের গুগল কী দিয়ে ফ্রি AI উত্তর চালু করুন।')),
+        h('button', { class: 'btn', onclick: () => aiSetupDialog(() => ai(q)) }, '🤖 ', tr('Turn on AI answers', 'AI উত্তর চালু করুন'))));
+      return;
+    }
     const unit = tr(r.unitEn, r.unitBn);
     const rows = [{ en: 'Answer', bn: 'উত্তর', value: c.fmt.num(r.value, 6) + (unit ? ' ' + unit : ''), num: r.value.toFixed(), hl: true }];
     const notes = [{ en: r.en, bn: c.fmt.bangla ? c.fmt.digits(r.bn) : r.bn }];
     saveSimple(t, [{ en: 'Question', bn: 'প্রশ্ন', value: q }], rows, notes);
     outEl.appendChild(resultCard({ toolId: t.id, title: t.title, ts: Date.now(), inputs: [{ en: 'Question', bn: 'প্রশ্ন', value: q }], rows, tables: [], steps: [], notes }));
   }
+  async function ai(q) {
+    q = (q ?? input.value).trim(); if (!q) return;
+    if (!aiReady()) return aiSetupDialog(() => ai(q));
+    clear(outEl); const box = h('section', { class: 'card glass ai-answer', 'aria-live': 'polite' }, h('p', { class: 'muted' }, '🤖 ', tr('Thinking…', 'ভাবছে…'))); outEl.appendChild(box);
+    try {
+      const text = await askAI(q, await syncRates());
+      clear(box).append(h('h3', {}, '🤖 ', tr('AI answer', 'AI উত্তর')), h('div', { class: 'ai-text' }, aiText(text)),
+        h('p', { class: 'muted' }, tr('AI can make mistakes. Check important figures with the matching calculator.', 'AI ভুল করতে পারে। গুরুত্বপূর্ণ হিসাব সংশ্লিষ্ট ক্যালকুলেটরে মিলিয়ে নিন।')));
+      saveSimple(t, [{ en: 'Question', bn: 'প্রশ্ন', value: q }], [{ en: 'AI answer', bn: 'AI উত্তর', value: aiText(text).slice(0, 2000) }]);
+    } catch (e) {
+      clear(box).append(h('p', { class: 'error' }, e.status === 429 ? tr('Free AI limit reached for now. Try again later.', 'এখনকার ফ্রি AI সীমা শেষ। কিছুক্ষণ পরে চেষ্টা করুন।')
+        : e.status === 400 || e.status === 403 ? tr('Google did not accept the key. Check it in Settings.', 'গুগল কী গ্রহণ করেনি। সেটিংসে কী দেখে নিন।')
+        : tr('Could not reach the AI. Check the internet connection.', 'AI-এর সাথে যোগাযোগ হয়নি। ইন্টারনেট সংযোগ দেখুন।')));
+    }
+  }
   const examples = settings.lang === 'bn' ? ['২৫০০ এর ১৫%', '৫ কাঠা কত শতাংশ', '১২০০ টাকা ৪ জনে ভাগ', '১০০০ বর্গফুট কত বর্গমিটার', 'আজ থেকে ৯০ দিন পর'] : ['15% of 2500', '5 katha in decimal', '1200 taka divided among 4', '1000 sq ft to sq m', '90 days from today'];
   root.appendChild(h('div', { class: 'two-pane' },
     h('section', { class: 'card glass' },
       h('label', { class: 'field' }, tr('Ask in Bangla or English', 'বাংলা বা ইংরেজিতে প্রশ্ন করুন'), input),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: go }, '= ', tr('Calculate', 'হিসাব করুন')), mic),
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: go }, '= ', tr('Calculate', 'হিসাব করুন')), h('button', { class: 'btn', type: 'button', onclick: () => ai() }, '🤖 ', tr('Ask AI', 'AI-কে জিজ্ঞাসা')), mic),
       !SR ? h('p', { class: 'muted' }, tr('Voice input is not supported in this browser. Typing works everywhere.', 'এই ব্রাউজারে ভয়েস ইনপুট নেই। লিখে প্রশ্ন করা যাবে।')) : h('p', { class: 'muted' }, tr('Voice recognition is done by your browser and may use its online service.', 'ভয়েস শনাক্তকরণ আপনার ব্রাউজার করে এবং এর অনলাইন সেবা ব্যবহার করতে পারে।')),
       h('div', { class: 'chips' }, examples.map((x) => h('button', { class: 'chip', onclick: () => { input.value = x; go(); } }, x)))),
     outEl));

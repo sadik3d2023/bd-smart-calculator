@@ -305,15 +305,15 @@ export const lifeTools = () => [
   }, 'bmi weight health', L('Not medical advice.', 'চিকিৎসা পরামর্শ নয়।')),
 
   tool('fuel_cost', 'other', L('Fuel Cost', 'জ্বালানি খরচ'), L('Fuel needed and trip cost', 'প্রয়োজনীয় জ্বালানি ও যাত্রার খরচ'), '⛽', [
-    num('d', 'Distance', 'দূরত্ব', '', { unit: KM }), num('m', 'Mileage', 'মাইলেজ', '12', { unit: L('km/L', 'কিমি/লিটার') }), num('p', 'Fuel price per litre', 'প্রতি লিটারের দাম', '125', { unit: TK }), sw('rt', 'Round trip', 'যাওয়া-আসা'),
+    num('d', 'Distance', 'দূরত্ব', '', { unit: KM }), num('m', 'Mileage', 'মাইলেজ', '12', { unit: L('km/L', 'কিমি/লিটার') }), num('p', 'Fuel price per litre', 'প্রতি লিটারের দাম', '165', { unit: TK }), sw('rt', 'Round trip', 'যাওয়া-আসা'),
   ], (c, i, o) => {
     const f = c.fmt, [l, cost] = wrap(() => K.fuelCost(i.dbl('d'), i.dbl('m'), i.dbl('p'), i.bool('rt')), 'Mileage must be above zero', 'মাইলেজ শূন্যের বেশি দিন');
     o.row(L('Fuel needed', 'প্রয়োজনীয় জ্বালানি'), f.num(l, 2) + ' L', bd(l)); o.row(L('Fuel cost', 'জ্বালানি খরচ'), f.money(bd(cost)), bd(cost), true);
-    o.note('Fuel prices are set by the government and change; enter today\'s price.', 'জ্বালানির দাম সরকার নির্ধারণ করে ও পরিবর্তন হয়; আজকের দাম লিখুন।');
+    o.note('Default is the octane price for December 2026 (Tk 165; petrol 160, diesel 135). Prices are set by the government each month; with online rates on, the latest checked price is filled in.', 'ডিফল্ট ডিসেম্বর ২০২৬-এর অকটেনের দাম (১৬৫ টাকা; পেট্রল ১৬০, ডিজেল ১৩৫)। সরকার প্রতি মাসে দাম ঠিক করে; অনলাইন রেট চালু থাকলে সর্বশেষ যাচাই করা দাম বসে।');
   }, 'fuel petrol octane diesel cng'),
 
   tool('travel_cost', 'other', L('Travel Distance & Cost', 'ভ্রমণের দূরত্ব ও খরচ'), L('Trip cost per person with tolls', 'টোলসহ জনপ্রতি ভ্রমণ খরচ'), '🚗', [
-    num('d', 'Total distance', 'মোট দূরত্ব', '', { unit: KM }), num('m', 'Mileage', 'মাইলেজ', '12', { unit: L('km/L', 'কিমি/লিটার') }), num('p', 'Fuel price per litre', 'প্রতি লিটারের দাম', '125', { unit: TK }),
+    num('d', 'Total distance', 'মোট দূরত্ব', '', { unit: KM }), num('m', 'Mileage', 'মাইলেজ', '12', { unit: L('km/L', 'কিমি/লিটার') }), num('p', 'Fuel price per litre', 'প্রতি লিটারের দাম', '165', { unit: TK }),
     num('toll', 'Tolls & ferry', 'টোল ও ফেরি', '0', { unit: TK }), num('other', 'Food, driver, other', 'খাবার, চালক, অন্যান্য', '0', { unit: TK }), num('people', 'People', 'জন', '1', { int: true }),
     num('speed', 'Average speed (optional)', 'গড় গতি (ঐচ্ছিক)', '', { optional: true, unit: L('km/h', 'কিমি/ঘণ্টা') }),
   ], (c, i, o) => {

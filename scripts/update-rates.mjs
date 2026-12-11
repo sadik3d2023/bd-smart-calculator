@@ -42,11 +42,11 @@ async function main() {
     const values = { gold_price: { price: String(g.k22) }, zakat: { gp: String(g.k22) } };
     if (g.silver22) values.zakat.sp = String(g.silver22);
     gold = { auto: true, date: g.date, values, extra: { k22: g.k22, k21: g.k21, k18: g.k18, trad: g.trad, silver22: g.silver22 },
-      source: 'BAJUS price per bhori, read from goldpricebd.bd' };
+      source: 'BAJUS price per bhori, read from goldpricebd.bd', source_bn: 'বাজুস নির্ধারিত প্রতি ভরির দাম, goldpricebd.bd থেকে নেওয়া' };
   } catch (e) { console.warn('WARN', e.message); }
   if (gold) items.gold = gold;
   // Hand-checked values
-  for (const [k, v] of Object.entries(manual.items)) items[k] = { auto: false, date: v.checked, values: { [v.tool]: v.values }, extra: v.extra ?? null, source: v.source };
+  for (const [k, v] of Object.entries(manual.items)) items[k] = { auto: false, date: v.checked, values: { [v.tool]: v.values }, extra: v.extra ?? null, source: v.source, source_bn: v.source_bn ?? v.source };
 
   const out = { version: 1, items };
   const before = JSON.stringify(prev.items ?? {}), after = JSON.stringify(items);

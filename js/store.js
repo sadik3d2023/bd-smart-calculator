@@ -6,7 +6,8 @@ const write = (k, v) => { try { localStorage.setItem(K(k), JSON.stringify(v)); r
 export const DEFAULT_SETTINGS = {
   lang: 'bn', theme: 'light', digits: 'auto', grouping: 'lakh', precision: 2, currency: 'BDT', angle: 'deg',
   decimalSqFt: '435.6', kathaSqFt: '720', kathaPerBigha: '20', hijriAdjust: 0, haptics: true, sound: false,
-  lock: false, pinHash: null, pinSalt: null,
+  lock: false, pinHash: null, pinSalt: null, autoRates: true,
+  aiKey: null, aiModel: null, aiConsent: false,
 };
 const listeners = new Set();
 export const settings = { ...DEFAULT_SETTINGS, ...read('settings', {}) };
@@ -68,7 +69,7 @@ async function sha256(text) {
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 export async function makeBackup() {
-  const { pinHash, pinSalt, lock, ...safeSettings } = settings;
+  const { pinHash, pinSalt, lock, aiKey, aiModel, aiConsent, ...safeSettings } = settings;
   const data = { settings: safeSettings, history: history.all(), favorites: favorites.all(), tracker: tracker.all(), formulas: formulas.all(), customers: khata.customers(), customerTxns: khata.txns() };
   const payload = JSON.stringify(data);
   return JSON.stringify({ app: 'bangladesh-smart-calculator-web', format: 1, created: new Date().toISOString(), sha256: await sha256(payload), data: payload }, null, 1);
@@ -79,7 +80,7 @@ export async function restoreBackup(text) {
   if ((await sha256(obj.data)) !== obj.sha256) throw new Error('CHECKSUM');
   const d = JSON.parse(obj.data);
   if (!Array.isArray(d.history)) throw new Error('NOT_BACKUP');
-  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt };
+  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt, aiKey: settings.aiKey, aiModel: settings.aiModel, aiConsent: settings.aiConsent };
   saveSettings({ ...DEFAULT_SETTINGS, ...(d.settings || {}), ...keep });
   write('history', d.history.slice(0, MAX_HISTORY)); write('favorites', d.favorites || []);
   write('tracker', d.tracker || []); write('formulas', d.formulas || []);

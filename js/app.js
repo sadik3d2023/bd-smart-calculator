@@ -4,10 +4,12 @@ import { tr, trL, fmt } from './ui/ctx.js';
 import { settings, saveSettings, onSettings, history, favorites, recent, tracker, khata, makeBackup, restoreBackup, hashPin, DEFAULT_SETTINGS } from './store.js';
 import { TOOLS, TOOL_MAP, CATEGORIES, byCategory, category, searchTools } from './tools/registry.js';
 import { formTool } from './ui/form.js';
-import { CUSTOM, smartScreen } from './ui/custom.js';
+import { CUSTOM, smartScreen, aiSetupDialog } from './ui/custom.js';
 import { resultCard } from './ui/result.js';
 import { reportText } from './export.js';
 import { khataBalance } from './engine/khata.js';
+import { syncRates, lastSync } from './rates.js';
+import { aiReady } from './ai.js';
 import { D } from './engine/core.js';
 
 export const VERSION = '1.4.0';
@@ -210,6 +212,16 @@ function settingsPage() {
       h('p', { class: 'muted' }, tr('Katha and bigha differ by district. Change them to match local practice.', 'কাঠা ও বিঘা জেলাভেদে ভিন্ন। স্থানীয় প্রচলন অনুযায়ী বদলে নিন।')),
       h('div', { class: 'grid2' }, num('decimalSqFt', tr('1 decimal = sq ft', '১ শতাংশ = বর্গফুট')), num('kathaSqFt', tr('1 katha = sq ft', '১ কাঠা = বর্গফুট')), num('kathaPerBigha', tr('1 bigha = katha', '১ বিঘা = কাঠা'))),
       h('button', { class: 'btn ghost small', onclick: () => { saveSettings({ decimalSqFt: '435.6', kathaSqFt: '720', kathaPerBigha: '20' }); settingsPage(); } }, tr('Reset to defaults', 'ডিফল্টে ফেরান'))),
+    h('section', { class: 'card glass' }, h('h2', {}, tr('Online rates', 'অনলাইন রেট')),
+      h('p', { class: 'muted' }, tr('Gold prices are read from the daily BAJUS rate every day; electricity, fuel, savings certificate, land registration and VAT rates are checked by hand and updated when they change. The app downloads them at most once a day and keeps the last copy for offline use.', 'স্বর্ণের দাম প্রতিদিন বাজুসের দৈনিক দর থেকে নেওয়া হয়; বিদ্যুৎ, জ্বালানি, সঞ্চয়পত্র, জমি রেজিস্ট্রেশন ও ভ্যাটের হার হাতে যাচাই করে বদলালে হালনাগাদ করা হয়। অ্যাপ দিনে সর্বোচ্চ একবার এগুলো নামায় এবং অফলাইনের জন্য শেষ কপি রাখে।')),
+      tog('autoRates', tr('Fill calculators with online rates', 'ক্যালকুলেটরে অনলাইন রেট বসাও')),
+      h('p', { class: 'muted' }, lastSync() ? tr('Last download: ', 'শেষ ডাউনলোড: ') + new Date(lastSync()).toLocaleString(settings.lang === 'bn' ? 'bn-BD' : 'en-GB') : tr('Not downloaded yet', 'এখনো ডাউনলোড হয়নি')),
+      h('button', { class: 'btn ghost small', onclick: async () => { const d = await syncRates(true); toast(d ? tr('Rates updated', 'রেট হালনাগাদ হয়েছে') : tr('Could not download rates', 'রেট ডাউনলোড হয়নি')); settingsPage(); } }, '🔄 ', tr('Update now', 'এখনই হালনাগাদ'))),
+    h('section', { class: 'card glass' }, h('h2', {}, tr('AI answers', 'AI উত্তর')),
+      h('p', { class: 'muted' }, aiReady() ? tr(`On, using your own Google Gemini key (${settings.aiModel}). Ask from the search box or Smart Calculation.`, `চালু, আপনার নিজের গুগল Gemini কী দিয়ে (${settings.aiModel})। সার্চ বক্স বা স্মার্ট হিসাব থেকে প্রশ্ন করুন।`)
+        : tr('Off. Add your own free Google Gemini key to get AI answers to any calculation question. Only your question is sent, and only after you agree.', 'বন্ধ। যেকোনো হিসাবের প্রশ্নে AI উত্তর পেতে নিজের ফ্রি গুগল Gemini কী যোগ করুন। শুধু আপনার প্রশ্ন পাঠানো হয়, তাও আপনার সম্মতির পরে।')),
+      h('div', { class: 'actions' }, h('button', { class: 'btn', onclick: () => aiSetupDialog(settingsPage) }, '🤖 ', aiReady() ? tr('Change key', 'কী বদলান') : tr('Turn on', 'চালু করুন')),
+        aiReady() ? h('button', { class: 'btn danger', onclick: () => { saveSettings({ aiKey: null, aiModel: null, aiConsent: false }); settingsPage(); } }, tr('Turn off and delete key', 'বন্ধ করুন ও কী মুছুন')) : null)),
     h('section', { class: 'card glass' }, h('h2', {}, tr('Security', 'নিরাপত্তা')),
       h('p', { class: 'muted' }, settings.lock ? tr('App lock is ON. The PIN is stored only as a salted hash on this device.', 'অ্যাপ লক চালু। পিন শুধু এই ডিভাইসে লবণযুক্ত হ্যাশ হিসেবে থাকে।') : tr('Protect the app with a 4–8 digit PIN.', '৪–৮ অঙ্কের পিন দিয়ে অ্যাপ সুরক্ষিত করুন।')),
       h('div', { class: 'actions' }, settings.lock ? [h('button', { class: 'btn ghost', onclick: pinSetup }, tr('Change PIN', 'পিন বদলান')), h('button', { class: 'btn danger', onclick: () => { saveSettings({ lock: false, pinHash: null, pinSalt: null }); settingsPage(); } }, tr('Turn off lock', 'লক বন্ধ করুন'))] : h('button', { class: 'btn primary', onclick: pinSetup }, tr('Set PIN', 'পিন সেট করুন')))),
@@ -293,5 +305,7 @@ function route() {
 }
 window.addEventListener('hashchange', route);
 applyLook(); route();
+// Daily online rates: refresh in the background; reopen an untouched calculator page so it shows the new values.
+{ const before = lastSync(); syncRates().then(() => { if (lastSync() !== before && location.hash.startsWith('#/tool/') && !document.querySelector('.result-slot > *')) route(); }); }
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});

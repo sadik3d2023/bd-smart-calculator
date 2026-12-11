@@ -312,8 +312,8 @@ export const moneyTools = () => [
     if (sell) o.row(L("Shop's deduction", 'দোকানের কর্তন'), c.fmt.money(r.deduction), r.deduction);
     else { o.row(L('Making charge', 'মজুরি'), c.fmt.money(r.making), r.making); if (r.vat.gt(0)) o.row(L('VAT', 'ভ্যাট'), c.fmt.money(r.vat), r.vat); }
     o.step('1 bhori = 16 ana = 96 roti = 960 point = 11.664 g', '১ ভরি = ১৬ আনা = ৯৬ রতি = ৯৬০ পয়েন্ট = ১১.৬৬৪ গ্রাম');
-    o.note("Enter today's price yourself; BAJUS changes gold prices often (for example 22K was Tk 2,09,427 per bhori from 5 December 2026). Making charge and selling deduction differ by shop.",
-      'আজকের দাম নিজে লিখুন; বাজুস প্রায়ই দাম বদলায় (যেমন ৫ ডিসেম্বর ২০২৬ থেকে ২২ ক্যারেট প্রতি ভরি ২,০৯,৪২৭ টাকা)। মজুরি ও বিক্রির কর্তন দোকানভেদে ভিন্ন।');
+    o.note('With online rates on, the price is filled with the latest BAJUS 22 carat price and its date is shown above the form; for 21K, 18K or traditional gold, type that price. BAJUS changes prices often, so check the date. Making charge and selling deduction differ by shop.',
+      'অনলাইন রেট চালু থাকলে দামের ঘরে বাজুসের সর্বশেষ ২২ ক্যারেটের দাম বসে, আর তারিখ ফর্মের ওপরে দেখায়; ২১, ১৮ ক্যারেট বা সনাতন হলে সেই দাম লিখুন। বাজুস প্রায়ই দাম বদলায়, তাই তারিখ দেখে নিন। মজুরি ও বিক্রির কর্তন দোকানভেদে ভিন্ন।');
   }, 'gold sorno bhori ana roti jewellery gohona bajus'),
 
   tool('land_registration', 'land', L('Land Registration Cost', 'জমি রেজিস্ট্রেশন খরচ'), L('Fee, stamp, local tax and source tax', 'ফি, স্ট্যাম্প, স্থানীয় কর ও উৎসে কর'), '📝', [

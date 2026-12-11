@@ -5,15 +5,19 @@ import { settings, history, toolState, recent } from '../store.js';
 import { Inputs, Output, InputError } from '../tools/dsl.js';
 import { toISO, todayUTC } from '../engine/life.js';
 import { resultCard } from './result.js';
+import { rateDefaults, rateInfo, ageDays, syncRates } from '../rates.js';
+import { fmt } from './ctx.js';
 
 const defOf = (f) => (f.type === 'date' ? (f.def === 'today' ? toISO(todayUTC()) : f.def) : f.def ?? '');
-export function initialState(t, saved) {
+export function initialState(t, saved, live = true) {
   const values = {}, groups = {};
   for (const f of t.fields) {
     if (f.type === 'group') groups[f.key] = Array.from({ length: f.rows }, () => Object.fromEntries(f.sub.map((s) => [s.key, defOf(s)])));
     else values[f.key] = defOf(f);
   }
   if (saved) { Object.assign(values, saved.values || {}); for (const k of Object.keys(groups)) if (Array.isArray(saved.groups?.[k])) groups[k] = saved.groups[k]; }
+  // Synced rates replace defaults and yesterday's saved values (not a calculation reopened from history).
+  if (live) for (const [k, v] of Object.entries(rateDefaults(t.id))) if (t.fields.some((f) => f.key === k && f.type === 'number')) values[k] = v;
   return { values, groups };
 }
 const visible = (f, values) => !f.when || f.when[1].includes(values[f.when[0]]);
@@ -56,12 +60,24 @@ export function compute(t, state) {
 }
 
 export function formTool(t, root, { fromHistory } = {}) {
-  const state = fromHistory ? initialState(t, fromHistory.state) : initialState(t, toolState.get(t.id));
+  const state = fromHistory ? initialState(t, fromHistory.state, false) : initialState(t, toolState.get(t.id));
   const formEl = h('form', { class: 'card glass form', novalidate: true, onsubmit: (e) => { e.preventDefault(); run(); } });
   const resultEl = h('div', { class: 'result-slot' });
   const errEl = h('div', { class: 'error', role: 'alert' });
+  const ratesEl = h('div', { class: 'rates-info' });
+  function drawRates() {
+    clear(ratesEl); const info = rateInfo(t.id); if (!info.length) return;
+    const f = fmt();
+    for (const it of info) {
+      const age = ageDays(it.date), d = f.digits(it.date.split('-').reverse().join('/'));
+      const extra = it.extra?.k22 ? tr(` · 22K ${f.money(it.extra.k22)}, 21K ${f.money(it.extra.k21)}, 18K ${f.money(it.extra.k18)}, traditional ${f.money(it.extra.trad)} per bhori`, ` · ২২ ক্যারেট ${f.money(it.extra.k22)}, ২১ ক্যারেট ${f.money(it.extra.k21)}, ১৮ ক্যারেট ${f.money(it.extra.k18)}, সনাতন ${f.money(it.extra.trad)} (প্রতি ভরি)`)
+        : it.extra?.octane ? tr(` · octane ${f.money(it.extra.octane)}, petrol ${f.money(it.extra.petrol)}, diesel ${f.money(it.extra.diesel)} per litre`, ` · অকটেন ${f.money(it.extra.octane)}, পেট্রল ${f.money(it.extra.petrol)}, ডিজেল ${f.money(it.extra.diesel)} (প্রতি লিটার)`) : '';
+      const when = it.auto ? (age <= 0 ? tr(`updated today (${d})`, `আজ হালনাগাদ (${d})`) : tr(`last updated ${d}, ${age} days ago`, `শেষ হালনাগাদ ${d}, ${f.int(age)} দিন আগে`)) : tr(`last checked ${d}`, `শেষ যাচাই ${d}`);
+      ratesEl.appendChild(h('p', { class: 'rates-line' + (it.auto && age > 3 ? ' stale' : '') }, it.auto ? '🔄 ' : '📌 ', tr('Online rate: ', 'অনলাইন রেট: '), tr(it.source, it.source_bn || it.source), ' · ', when, extra));
+    }
+  }
   function render() {
-    clear(formEl);
+    clear(formEl); drawRates(); formEl.appendChild(ratesEl);
     for (const f of t.fields) {
       if (!visible(f, state.values)) continue;
       if (f.type === 'group') formEl.appendChild(groupEditor(f));
