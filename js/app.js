@@ -14,7 +14,7 @@ import * as drive from './drive.js';
 import { isEmpty } from './store.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.8.1';
+export const VERSION = '1.8.2';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 

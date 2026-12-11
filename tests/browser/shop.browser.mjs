@@ -8,13 +8,14 @@ const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '
 const srv = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html'; const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': types[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(r); }).listen(8766);
 const browser = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const ctx = await browser.newContext({ viewport: { width: 412, height: 900 }, serviceWorkers: 'block' });
+await ctx.addInitScript(() => { window.print = () => { window.__printed = (window.__printed || 0) + 1; }; });
 const p = await ctx.newPage();
 const errors = [];
 p.on('pageerror', (e) => errors.push(e.message)); p.on('console', (m) => { if (m.type() === 'error' && !String(m.location()?.url).includes('accounts.google.com')) errors.push(m.text()); });
 await p.goto('http://localhost:8766/');
 await p.evaluate(() => localStorage.setItem('bdsc.settings', JSON.stringify({ lang: 'bn', googleOffered: true })));
 await p.goto('http://localhost:8766/#/tool/shop'); await p.reload(); await p.waitForTimeout(500);
-const shot = (n) => p.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
+const shot = (n, pg = p) => pg.screenshot({ path: `${OUT}/${n}.png`, fullPage: true });
 const modal = () => p.locator('.modal');
 // Dialogs focus their first field after 30 ms; wait so typing goes to the intended field.
 const fillIn = async (label, v) => { await p.waitForTimeout(60); await modal().locator(`label.field:has-text("${label}") input`).first().fill(v); };
@@ -22,6 +23,7 @@ const save = () => modal().locator('.modal-actions button.primary').click();
 const tab = (t) => p.locator('.chips button', { hasText: t }).first().click();
 
 await shot('shop-1-dashboard');
+assert.ok(!/\bnull\b/.test(await p.locator('main').innerText()), 'no stray "null" on the shop dashboard');
 // Shop details
 await tab('দোকানের তথ্য');
 await p.locator('label.field:has-text("দোকান / প্রতিষ্ঠানের নাম") input').fill('মাহমুদ স্টোর');
@@ -77,8 +79,11 @@ assert.equal(st.products.find((x) => x.name === 'মিনিকেট চাল
 assert.equal(st.txns[0].amount, '350'); assert.equal(st.txns[0].type, 'credit');
 // Print preview builds (printing itself is blocked in headless)
 await p.evaluate(() => { window.print = () => {}; });
-await p.getByRole('button', { name: /প্রিন্ট/ }).first().click(); await p.waitForTimeout(400);
-const inv = await p.frameLocator('.print-frame').locator('body').evaluate((b) => ({ cls: b.className, rows: b.querySelectorAll('.items tbody tr:not(.fill)').length, total: b.querySelector('.tv')?.textContent || '', badge: b.querySelector('.badge')?.textContent }));
+const [pp] = await Promise.all([ctx.waitForEvent('page'), p.getByRole('button', { name: /প্রিন্ট/ }).first().click()]);
+await pp.waitForLoadState(); await pp.waitForTimeout(1200);
+const inv = await pp.locator('body').evaluate((b) => ({ cls: b.className, rows: b.querySelectorAll('.items tbody tr:not(.fill)').length, total: b.querySelector('.tv')?.textContent || '', badge: b.querySelector('.badge')?.textContent, printed: window.__printed || 0 }));
+assert.equal(inv.printed, 1, 'print page opens the print dialog');
+await shot('shop-5b-print-page', pp).catch(() => {}); await pp.close();
 assert.ok(inv.rows >= 1 && /৮৭৫/.test(inv.total) && inv.badge === 'বিল', 'invoice prints items and total: ' + JSON.stringify(inv));
 // Expense
 await p.getByRole('button', { name: '← ফিরে যান' }).click();

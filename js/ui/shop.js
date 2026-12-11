@@ -1,6 +1,6 @@
 // Shop management (Business section): stock, sales memos with printing, purchases, suppliers, customers, expenses and profit reports.
 // Same rules as the Android app. Everything stays in this browser and is part of the backup.
-import { h, clear, toast, dialog, confirmDialog } from './dom.js';
+import { h, clear, toast, dialog, confirmDialog, append } from './dom.js';
 import { tr, fmt } from './ctx.js';
 import { settings, shop, khata, newId } from '../store.js';
 import { D, parseNumber, takaBangla, takaEnglish } from '../engine/core.js';
@@ -9,7 +9,7 @@ import { khataBalance, waNumber, reminderText } from '../engine/khata.js';
 import { bill, averageCost, summary, supplierBalance, isLow } from '../engine/shop.js';
 import { dataTable, exportButtons } from './result.js';
 import { chartBlock } from './charts.js';
-import { buildInvoice, THEME_NAMES } from './invoice.js';
+import { THEME_NAMES } from './invoice.js';
 
 const today = () => toISO(todayUTC());
 const num = (s) => parseNumber(String(s ?? ''));
@@ -105,6 +105,7 @@ export function shopScreen(t, root) {
   let tab = 'home', open = null; // open = {kind, id}
   let saleFor = null, buyFrom = null;
   const body = h('div', {});
+  body.append = (...kids) => append(body, kids); // skip null/false parts instead of printing "null"
   const tabsEl = h('div', {});
   const go = (k) => { tab = k; open = null; render(); };
   function render() {
@@ -244,15 +245,11 @@ export function shopScreen(t, root) {
       inWords, words: tr('In words: ', 'কথায়: ') + inWords, note: s.note ? tr('Note: ', 'নোট: ') + s.note : '' };
   }
   function memoText(m) { return [m.shop, m.address, m.phone, `${m.title} · ${tr('Memo no', 'মেমো নং')} ${m.no} · ${m.date}`, `${tr('Customer', 'ক্রেতা')}: ${m.customer}`, ...m.rows.map((r) => `${r[0]}. ${r[1]} — ${r[3]} × ${r[2]} = ${r[4]}`), ...m.totals.map((t) => `${t[0]}: ${t[1]}`), m.footer].filter(Boolean).join('\n'); }
+  /** Opens the printable invoice on its own page (print.html). Works on iPhone/iPad, where printing a hidden frame does nothing. */
   function printMemo(m, paper) {
-    const frame = h('iframe', { class: 'print-frame', title: 'print' }); document.body.appendChild(frame);
-    const d = frame.contentDocument; d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title></title></head><body></body></html>'); d.close();
-    d.title = 'Memo-' + m.no;
-    const links = ['css/memo.css', `css/memo-${paper}.css`].map((href) => { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(href, location.href).href; d.head.appendChild(l); return new Promise((res) => { l.onload = res; l.onerror = res; }); });
-    buildInvoice(d, m, paper);
-    const imgs = [...d.images].map((im) => (im.complete ? null : new Promise((res) => { im.onload = res; im.onerror = res; })));
-    const go2 = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
-    Promise.all([...links, ...imgs]).then(() => d.fonts?.ready).then(() => setTimeout(go2, 250));
+    try { localStorage.setItem('bdsc.printMemo', JSON.stringify({ m, paper, lang: settings.lang })); } catch { toast(tr('Could not prepare the memo', 'মেমো তৈরি করা যায়নি')); return; }
+    const w = window.open('print.html', '_blank');
+    if (!w) location.href = 'print.html';
   }
   function memoView(id) {
     const s = shop.sales.all().find((x) => x.id === id); if (!s) { open = null; return render(); }

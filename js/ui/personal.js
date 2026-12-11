@@ -1,5 +1,5 @@
 // Personal accounts: income-expense book with wallets, monthly budgets, savings goals, loans by person and a yearly summary.
-import { h, clear, dialog, confirmDialog } from './dom.js';
+import { h, clear, dialog, confirmDialog, append } from './dom.js';
 import { tr, fmt } from './ctx.js';
 import { tracker, plans } from '../store.js';
 import { D, parseNumber } from '../engine/core.js';
@@ -30,6 +30,7 @@ const shiftMonth = (ym, n) => { const d = new Date(ym + '-01T00:00:00Z'); d.setU
 export function financeTracker(t, root) {
   let tab = 'book', month = today().slice(0, 7), all = false, q = '', year = Number(today().slice(0, 4));
   const tabsEl = h('div', {}), body = h('div', {});
+  body.append = (...kids) => append(body, kids);
   function render() { clear(tabsEl); clear(body); tabsEl.append(pills(TABS, tab, (k) => { tab = k; render(); })); ({ book, wallets, budget, goals, loans, yearly })[tab === 'year' ? 'yearly' : tab](); }
 
   function book() {

@@ -93,3 +93,11 @@ body.roll { padding: 0; }
 .roll .tot td { border: none; text-align: right; padding: 1px 2px; } .roll .tot .b td { font-weight: 800; font-size: 1.08em; }
 .rterms-t { margin-top: 6px; font-weight: 800; border-top: 1px dashed #000; padding-top: 4px; }
 .rterms { font-size: .9em; white-space: pre-line; }
+
+/* ── print page toolbar (screen only) ── */
+.pbar { position: sticky; top: 0; z-index: 5; display: flex; gap: 8px; justify-content: space-between; padding: 8px 10px; background: #0f172a; font-family: NB, IN, system-ui, sans-serif; }
+.pbar button { font: inherit; font-size: 15px; padding: 8px 14px; border-radius: 8px; border: 1px solid #475569; background: #1e293b; color: #fff; cursor: pointer; }
+.pbar button.go { background: #4f46e5; border-color: #4f46e5; font-weight: 700; }
+.pnone { padding: 24px; font-size: 16px; }
+@media screen { body.pview.roll { padding: 0 6px 12px; margin: 0 auto; } body.pview.roll .pbar { margin: 0 -6px 8px; } }
+@media print { .no-print { display: none !important; } }
