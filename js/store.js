@@ -64,6 +64,27 @@ export const khata = {
   addTxn(t) { const l = khata.txns(); l.unshift({ id: uid(), createdAt: Date.now(), ...t }); write('khata.txns', l); },
   removeTxn(id) { write('khata.txns', khata.txns().filter((t) => t.id !== id)); },
 };
+/** Shop management: products, suppliers, purchases, sales memos, shop expenses and shop details. Customers are the due-book customers. */
+const listStore = (key) => ({
+  all: () => read(key, []),
+  save(x) { const l = read(key, []); const i = l.findIndex((e) => e.id === x.id); const e = { createdAt: Date.now(), ...x, id: x.id || uid() }; if (i >= 0) l[i] = e; else l.unshift(e); write(key, l); return e; },
+  remove(id) { write(key, read(key, []).filter((e) => e.id !== id)); },
+  set(l) { write(key, l); },
+});
+export const shop = {
+  products: listStore('shop.products'),
+  suppliers: listStore('shop.suppliers'),
+  supplierTxns: listStore('shop.supplierTxns'),
+  purchases: listStore('shop.purchases'),
+  sales: listStore('shop.sales'),
+  expenses: listStore('shop.expenses'),
+  profile: () => read('shop.profile', {}),
+  setProfile: (p) => write('shop.profile', p),
+};
+/** Personal accounts: monthly budgets per expense head and savings goals. */
+export const plans = { budgets: listStore('plans.budgets'), goals: listStore('plans.goals') };
+export const newId = uid;
+
 export const rates = { get: () => read('rates', null), set: (r) => write('rates', r) };
 
 // ── Backup / restore (JSON with SHA-256 checksum; PIN is never exported) ──
@@ -75,13 +96,15 @@ export async function makeBackup() { return (await backupSnapshot()).text; }
 /** Backup text plus the checksum of its contents (unchanged data gives the same checksum). */
 export async function backupSnapshot() {
   const safeSettings = Object.fromEntries(Object.entries(settings).filter(([k]) => !PRIVATE.includes(k)));
-  const data = { settings: safeSettings, history: history.all(), favorites: favorites.all(), tracker: tracker.all(), formulas: formulas.all(), customers: khata.customers(), customerTxns: khata.txns() };
+  const data = { settings: safeSettings, history: history.all(), favorites: favorites.all(), tracker: tracker.all(), formulas: formulas.all(), customers: khata.customers(), customerTxns: khata.txns(),
+    shop: { products: shop.products.all(), suppliers: shop.suppliers.all(), supplierTxns: shop.supplierTxns.all(), purchases: shop.purchases.all(), sales: shop.sales.all(), expenses: shop.expenses.all(), profile: shop.profile() },
+    budgets: plans.budgets.all(), goals: plans.goals.all() };
   const payload = JSON.stringify(data);
   const sum = await sha256(payload);
   return { text: JSON.stringify({ app: 'bangladesh-smart-calculator-web', format: 1, created: new Date().toISOString(), sha256: sum, data: payload }, null, 1), sum };
 }
 /** True when nothing has been saved in this browser yet. */
-export const isEmpty = () => !history.all().length && !tracker.all().length && !khata.customers().length && !formulas.all().length;
+export const isEmpty = () => !history.all().length && !tracker.all().length && !khata.customers().length && !formulas.all().length && !shop.products.all().length && !shop.sales.all().length;
 export async function restoreBackup(text) {
   let obj; try { obj = JSON.parse(text); } catch { throw new Error('NOT_JSON'); }
   if (obj?.app !== 'bangladesh-smart-calculator-web' || typeof obj.data !== 'string') throw new Error('NOT_BACKUP');
@@ -94,6 +117,10 @@ export async function restoreBackup(text) {
   write('history', d.history.slice(0, MAX_HISTORY)); write('favorites', d.favorites || []);
   write('tracker', d.tracker || []); write('formulas', d.formulas || []);
   write('khata.customers', d.customers || []); write('khata.txns', d.customerTxns || []);
+  const sh = d.shop || {};
+  shop.products.set(sh.products || []); shop.suppliers.set(sh.suppliers || []); shop.supplierTxns.set(sh.supplierTxns || []);
+  shop.purchases.set(sh.purchases || []); shop.sales.set(sh.sales || []); shop.expenses.set(sh.expenses || []); shop.setProfile(sh.profile || {});
+  plans.budgets.set(d.budgets || []); plans.goals.set(d.goals || []);
   return d.history.length;
 }
 

@@ -1,7 +1,7 @@
 // App shell: navigation, pages, settings, lock screen.
 import { h, clear, toast, dialog, confirmDialog, download } from './ui/dom.js';
 import { tr, trL, fmt } from './ui/ctx.js';
-import { settings, saveSettings, onSettings, history, favorites, recent, tracker, khata, makeBackup, restoreBackup, hashPin, DEFAULT_SETTINGS } from './store.js';
+import { settings, saveSettings, onSettings, history, favorites, recent, tracker, khata, shop, makeBackup, restoreBackup, hashPin, DEFAULT_SETTINGS } from './store.js';
 import { TOOLS, TOOL_MAP, CATEGORIES, byCategory, category, searchTools } from './tools/registry.js';
 import { formTool } from './ui/form.js';
 import { CUSTOM, smartScreen, aiSetupDialog } from './ui/custom.js';
@@ -14,7 +14,7 @@ import * as drive from './drive.js';
 import { isEmpty } from './store.js';
 import { D } from './engine/core.js';
 
-export const VERSION = '1.6.2';
+export const VERSION = '1.8.0';
 const main = document.getElementById('main');
 const nav = document.getElementById('nav');
 
@@ -180,7 +180,9 @@ function khataPage() {
     h('span', { class: 'tool-icon', 'aria-hidden': 'true' }, t.icon),
     h('span', { class: 'tool-text' }, h('strong', {}, trL(t.title)), h('small', {}, trL(t.desc)), h('small', { class: 'hub-label' }, label), h('b', { class: 'hub-value ' + cls }, value), sub ? h('small', {}, sub) : null),
     h('span', { class: 'hub-arrow', 'aria-hidden': 'true' }, '›')); };
+  const todaySales = shop.sales.all().filter((x) => x.date === new Date().toISOString().slice(0, 10)).reduce((a, x) => a.plus(x.total), D(0));
   body.append(h('div', { class: 'hub-list' },
+    card('shop', tr("Today's sales", 'আজকের বিক্রি'), f.money(todaySales), 'pos'),
     card('finance_tracker', tr("This month's balance", 'এই মাসের ব্যালান্স'), f.money(bal), bal.lt(0) ? 'neg' : 'pos'),
     card('baki_khata', tr('Total due from customers', 'কাস্টমারদের কাছে মোট বাকি'), f.money(due), 'neg', tr(`${owing} of ${cs.length} customers owe money`, `${f.int(cs.length)}জন কাস্টমারের মধ্যে ${f.int(owing)}জনের বাকি আছে`))),
     h('p', { class: 'muted' }, tr('Due and EMI reminders with notifications are in the Android app.', 'নোটিফিকেশনসহ বকেয়া ও কিস্তির রিমাইন্ডার Android অ্যাপে আছে।')));
