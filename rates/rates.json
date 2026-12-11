@@ -1,0 +1,96 @@
+{
+ "version": 1,
+ "items": {
+  "gold": {
+   "auto": true,
+   "date": "2026-12-11",
+   "values": {
+    "gold_price": {
+     "price": "204178"
+    },
+    "zakat": {
+     "gp": "204178"
+    }
+   },
+   "extra": {
+    "k22": 204178,
+    "k21": 195022,
+    "k18": 167495,
+    "trad": 136527,
+    "silver22": null
+   },
+   "source": "BAJUS price per bhori, read from goldpricebd.bd"
+  },
+  "electricity": {
+   "auto": false,
+   "date": "2026-12-11",
+   "values": {
+    "electricity_bill": {
+     "s1": "5.26",
+     "s2": "8.50",
+     "s3": "9.10",
+     "s4": "9.62",
+     "s5": "15.01",
+     "s6": "17.35",
+     "life": "4.63",
+     "vat": "5"
+    }
+   },
+   "extra": null,
+   "source": "BERC residential (LT-A) tariff, revised June 2026"
+  },
+  "fuel": {
+   "auto": false,
+   "date": "2026-12-11",
+   "values": {
+    "fuel_cost": {
+     "p": "165"
+    }
+   },
+   "extra": {
+    "octane": "165",
+    "petrol": "160",
+    "diesel": "135",
+    "kerosene": "155"
+   },
+   "source": "Government fuel prices for December 2026 (bdnews24, 30 November 2026)"
+  },
+  "sanchayapatra": {
+   "auto": false,
+   "date": "2026-12-11",
+   "values": {
+    "sanchayapatra": {
+     "rate": "11.83",
+     "tax": "10"
+    }
+   },
+   "extra": null,
+   "source": "5-year certificate rate for July–December 2026; source tax per Finance Bill 2026"
+  },
+  "land_registration": {
+   "auto": false,
+   "date": "2026-12-11",
+   "values": {
+    "land_registration": {
+     "reg": "1",
+     "stamp": "1.5",
+     "local": "3"
+    }
+   },
+   "extra": null,
+   "source": "Registration fee 1%, stamp duty 1.5%, local government tax 3%"
+  },
+  "vat": {
+   "auto": false,
+   "date": "2026-12-11",
+   "values": {
+    "vat": {
+     "rate": "15"
+    }
+   },
+   "extra": null,
+   "source": "Standard VAT rate 15%"
+  }
+ },
+ "generated": "2026-12-11T09:11:54.259Z"
+}
