@@ -77,6 +77,9 @@ assert.equal(st.products.find((x) => x.name === 'মিনিকেট চাল
 assert.equal(st.txns[0].amount, '350'); assert.equal(st.txns[0].type, 'credit');
 // Print preview builds (printing itself is blocked in headless)
 await p.evaluate(() => { window.print = () => {}; });
+await p.getByRole('button', { name: /প্রিন্ট/ }).first().click(); await p.waitForTimeout(400);
+const inv = await p.frameLocator('.print-frame').locator('body').evaluate((b) => ({ cls: b.className, rows: b.querySelectorAll('.items tbody tr:not(.fill)').length, total: b.querySelector('.tv')?.textContent || '', badge: b.querySelector('.badge')?.textContent }));
+assert.ok(inv.rows >= 1 && /৮৭৫/.test(inv.total) && inv.badge === 'বিল', 'invoice prints items and total: ' + JSON.stringify(inv));
 // Expense
 await p.getByRole('button', { name: '← ফিরে যান' }).click();
 await tab('দোকান খরচ');

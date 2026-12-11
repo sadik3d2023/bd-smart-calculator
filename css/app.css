@@ -332,3 +332,5 @@ body.g-open { overflow: hidden; }
 .g-or::before, .g-or::after { content: ''; flex: 1; height: 1px; background: var(--field-border); }
 .g-inner .small { font-size: .82rem; margin-top: 10px; }
 .g-check { width: 110px; height: 110px; border-radius: 50%; background: #34a853; color: #fff; display: grid; place-items: center; font-size: 64px; margin-top: 18vh; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.shop-logo-prev { width: 64px; height: 64px; object-fit: contain; border-radius: 50%; border: 1px solid var(--border, #cbd5e1); background: #fff; }

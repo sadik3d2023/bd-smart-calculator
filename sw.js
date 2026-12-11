@@ -4,7 +4,7 @@ const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css', 'css/print.css',
   'icons/logo.png', 'icons/favicon-32.png', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png',
   'fonts/noto-bengali-400.woff2', 'fonts/noto-bengali-500.woff2', 'fonts/noto-bengali-600.woff2', 'fonts/noto-bengali-700.woff2', 'fonts/inter-400.woff2', 'fonts/inter-500.woff2', 'fonts/inter-600.woff2', 'fonts/inter-700.woff2', 'fonts/inter-800.woff2',
-  'js/app.js', 'js/store.js', 'js/rates.js', 'js/ai.js', 'js/drive.js', 'js/export.js', 'js/ui/dom.js', 'js/ui/ctx.js', 'js/ui/form.js', 'js/ui/result.js', 'js/ui/custom.js', 'js/ui/charts.js', 'js/ui/shop.js', 'js/ui/personal.js', 'privacy.html',
+  'js/app.js', 'js/store.js', 'js/rates.js', 'js/ai.js', 'js/drive.js', 'js/export.js', 'js/ui/dom.js', 'js/ui/ctx.js', 'js/ui/form.js', 'js/ui/result.js', 'js/ui/custom.js', 'js/ui/charts.js', 'js/ui/shop.js', 'js/ui/invoice.js', 'js/ui/personal.js', 'privacy.html',
   'js/vendor/decimal.mjs', 'js/engine/core.js', 'js/engine/land.js', 'js/engine/faraid.js', 'js/engine/money.js', 'js/engine/life.js', 'js/engine/smart.js', 'js/engine/khata.js', 'js/engine/shop.js', 'css/memo.css', 'css/memo-A4.css', 'css/memo-A5.css', 'css/memo-80.css', 'css/memo-58.css',
   'js/tools/dsl.js', 'js/tools/mathLand.js', 'js/tools/money.js', 'js/tools/business.js', 'js/tools/life.js', 'js/tools/registry.js',
 ];

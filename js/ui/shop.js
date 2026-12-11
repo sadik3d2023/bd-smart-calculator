@@ -9,6 +9,7 @@ import { khataBalance, waNumber, reminderText } from '../engine/khata.js';
 import { bill, averageCost, summary, supplierBalance, isLow } from '../engine/shop.js';
 import { dataTable, exportButtons } from './result.js';
 import { chartBlock } from './charts.js';
+import { buildInvoice, THEME_NAMES } from './invoice.js';
 
 const today = () => toISO(todayUTC());
 const num = (s) => parseNumber(String(s ?? ''));
@@ -85,6 +86,16 @@ const inp = (v, on, attrs = {}) => h('input', { value: v ?? '', oninput: (e) => 
 const money = (v) => fmt().money(v);
 const qtyText = (q, unit) => fmt().num(D(q), 3) + (unit ? ' ' + unit : '');
 const row = (k, v, cls = '') => h('div', { class: 'row ' + cls }, h('dt', {}, k), h('dd', {}, v));
+/** Reads a picture and scales it down (longest side ≤ max px) to a PNG data URL small enough for local storage and backups. */
+function shrinkImage(file, max) {
+  return new Promise((res, rej) => {
+    const fr = new FileReader(); const img = new Image();
+    img.onload = () => { const k = Math.min(1, max / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/png')); };
+    img.onerror = () => rej(new Error('image'));
+    fr.onload = () => { img.src = fr.result; }; fr.onerror = () => rej(new Error('read'));
+    fr.readAsDataURL(file);
+  });
+}
 const pills = (list, cur, on) => h('div', { class: 'chips' }, list.map(([k, en, bn]) => h('button', { class: 'chip', 'aria-pressed': String(cur === k), style: cur === k ? { 'border-color': 'var(--primary)', color: 'var(--primary)' } : null, onclick: () => on(k) }, tr(en, bn))));
 const chips = (list, on) => h('div', { class: 'chips' }, list.map((x) => h('button', { class: 'chip', type: 'button', onclick: () => on(x) }, x)));
 const tag = (text, pos) => h('span', { class: 'tag ' + (pos ? 'pos' : 'neg') }, text);
@@ -221,37 +232,27 @@ export function shopScreen(t, root) {
     if (D(s.discount || 0).gt(0)) totals.push([tr('Discount', 'ছাড়'), '− ' + money(s.discount)]);
     totals.push([tr('Total', 'সর্বমোট'), money(s.total), true], [tr('Paid', 'জমা'), money(s.paid)], [tr('Due on this memo', 'এই মেমোর বাকি'), money(due), due.gt(0)]);
     if (s.customerId && !prev.isZero()) totals.push([tr('Previous balance', 'আগের বাকি'), money(prev)], [tr('Total due now', 'সর্বমোট বাকি'), money(prev.plus(due)), true]);
-    return { shop: pr.name || tr('My shop', 'আমার দোকান'), address: pr.address || '', phone: pr.phone ? tr('Mobile', 'মোবাইল') + ': ' + pr.phone : '', footer: pr.footer || tr('Thank you, come again!', 'ধন্যবাদ, আবার আসবেন।'),
-      title: due.gt(0) ? tr('BILL', 'বিল') : tr('CASH MEMO', 'ক্যাশ মেমো'), no: f.int(s.invoiceNo), date: f.digits(s.date.split('-').reverse().join('/')),
-      customer: s.customerName || tr('Cash customer', 'নগদ ক্রেতা'), cinfo: [s.customerPhone, s.customerAddress].filter(Boolean).join(', '),
-      headers: ['#', tr('Description', 'বিবরণ'), tr('Qty', 'পরিমাণ'), tr('Rate', 'দর'), tr('Amount', 'টাকা')],
-      rows: (s.items || []).map((i, k) => [f.int(k + 1), i.name, qtyText(i.qty, i.unit), f.num(D(i.price), 2), f.num(D(i.qty).times(i.price), 2)]), totals,
-      words: tr('In words: ', 'কথায়: ') + (settings.lang === 'bn' ? takaBangla(D(s.total)) : takaEnglish(D(s.total))), note: s.note ? tr('Note: ', 'নোট: ') + s.note : '' };
+    const grand = D(s.total).plus(prev); const left = grand.minus(s.paid);
+    const inWords = settings.lang === 'bn' ? takaBangla(D(s.total)) : takaEnglish(D(s.total));
+    return { shop: pr.name || tr('My shop', 'আমার দোকান'), address: pr.address || '', phone: pr.phone ? tr('Mobile', 'মোবাইল') + ': ' + pr.phone : '', phones: pr.phone || '', email: pr.email || '', tagline: pr.tagline || '',
+      footer: pr.footer || tr('Thank you, come again!', 'ধন্যবাদ, আবার আসবেন।'), terms: pr.terms || '', termsTitle: pr.termsTitle || tr('Terms & Conditions', 'শর্তাবলি'), logo: pr.logo || '', theme: pr.theme || 'blue',
+      title: due.gt(0) ? tr('INVOICE', 'বিল') : tr('CASH MEMO', 'ক্যাশ মেমো'), no: f.digits(String(s.invoiceNo)), date: f.digits(s.date.split('-').reverse().join('/')),
+      customer: s.customerName || tr('Cash customer', 'নগদ ক্রেতা'), cphone: s.customerPhone || '', caddress: s.customerAddress || '', cinfo: [s.customerPhone, s.customerAddress].filter(Boolean).join(', '),
+      headers: [tr('Sl', 'ক্রম'), tr('Product Description', 'পণ্যের বিবরণ'), tr('Unit Price', 'দর'), tr('Qty', 'পরিমাণ'), tr('Total', 'টাকা')],
+      rows: (s.items || []).map((i, k) => [f.int(k + 1), i.name, f.num(D(i.price), 2), qtyText(i.qty, i.unit), f.num(D(i.qty).times(i.price), 2)]), totals,
+      sum: { subtotal: money(s.subtotal), discount: D(s.discount || 0).gt(0) ? money(s.discount) : '', prev: prev.isZero() ? '' : money(prev), grand: money(grand), paid: money(s.paid), due: left.gt(0) ? money(left) : '' },
+      inWords, words: tr('In words: ', 'কথায়: ') + inWords, note: s.note ? tr('Note: ', 'নোট: ') + s.note : '' };
   }
-  function memoText(m) { return [m.shop, m.address, m.phone, `${m.title} · ${tr('Memo no', 'মেমো নং')} ${m.no} · ${m.date}`, `${tr('Customer', 'ক্রেতা')}: ${m.customer}`, ...m.rows.map((r) => `${r[0]}. ${r[1]} — ${r[2]} × ${r[3]} = ${r[4]}`), ...m.totals.map((t) => `${t[0]}: ${t[1]}`), m.footer].filter(Boolean).join('\n'); }
+  function memoText(m) { return [m.shop, m.address, m.phone, `${m.title} · ${tr('Memo no', 'মেমো নং')} ${m.no} · ${m.date}`, `${tr('Customer', 'ক্রেতা')}: ${m.customer}`, ...m.rows.map((r) => `${r[0]}. ${r[1]} — ${r[3]} × ${r[2]} = ${r[4]}`), ...m.totals.map((t) => `${t[0]}: ${t[1]}`), m.footer].filter(Boolean).join('\n'); }
   function printMemo(m, paper) {
     const frame = h('iframe', { class: 'print-frame', title: 'print' }); document.body.appendChild(frame);
     const d = frame.contentDocument; d.open(); d.write('<!doctype html><html><head><meta charset="utf-8"><title></title></head><body></body></html>'); d.close();
     d.title = 'Memo-' + m.no;
-    const roll = paper === '80' || paper === '58';
     const links = ['css/memo.css', `css/memo-${paper}.css`].map((href) => { const l = d.createElement('link'); l.rel = 'stylesheet'; l.href = new URL(href, location.href).href; d.head.appendChild(l); return new Promise((res) => { l.onload = res; l.onerror = res; }); });
-    if (roll) d.body.className = 'roll';
-    const mk = (tag, text, cls) => { const e = d.createElement(tag); if (text != null) e.textContent = text; if (cls) e.className = cls; return e; };
-    const b = d.body;
-    b.append(mk('h1', m.shop, 'c'), m.address ? mk('div', m.address, 'c m') : '', m.phone ? mk('div', m.phone, 'c m') : '', mk('hr'), mk('div', m.title, 'c t'));
-    const r1 = mk('div', null, 'row'); r1.append(mk('span', tr('Memo no', 'মেমো নং') + ': ' + m.no), mk('span', tr('Date', 'তারিখ') + ': ' + m.date)); b.append(r1);
-    b.append(mk('div', tr('Customer', 'ক্রেতা') + ': ' + m.customer)); if (m.cinfo) b.append(mk('div', m.cinfo, 'm'));
-    const tb = mk('table'); const hr = mk('tr');
-    const heads = roll ? m.headers.slice(1) : m.headers;
-    heads.forEach((x, i) => hr.append(mk('th', x, i >= heads.length - 3 ? 'n' : ''))); tb.append(hr);
-    m.rows.forEach((r) => { const tr2 = mk('tr'); (roll ? r.slice(1) : r).forEach((x, i, a) => tr2.append(mk('td', x, i >= a.length - 3 ? 'n' : ''))); tb.append(tr2); });
-    b.append(tb);
-    const tt = mk('table', null, 'tot'); m.totals.forEach(([k, v, bold]) => { const r = mk('tr', null, bold ? 'b' : ''); r.append(mk('td', k), mk('td', v)); tt.append(r); }); b.append(tt);
-    b.append(mk('div', m.words, 'm')); if (m.note) b.append(mk('div', m.note, 'm'));
-    if (!roll) { const sg = mk('div', null, 'sig'); sg.append(mk('span', tr("Customer's signature", 'ক্রেতার স্বাক্ষর')), mk('span', tr("Seller's signature", 'বিক্রেতার স্বাক্ষর'))); b.append(sg); }
-    b.append(mk('hr'), mk('div', m.footer, 'c t'), mk('div', tr('Made with Hisab One', 'হিসাব ওয়ান অ্যাপে তৈরি'), 'c m'));
+    buildInvoice(d, m, paper);
+    const imgs = [...d.images].map((im) => (im.complete ? null : new Promise((res) => { im.onload = res; im.onerror = res; })));
     const go2 = () => { frame.contentWindow.focus(); frame.contentWindow.print(); setTimeout(() => frame.remove(), 60000); };
-    Promise.all(links).then(() => d.fonts?.ready).then(() => setTimeout(go2, 250));
+    Promise.all([...links, ...imgs]).then(() => d.fonts?.ready).then(() => setTimeout(go2, 250));
   }
   function memoView(id) {
     const s = shop.sales.all().find((x) => x.id === id); if (!s) { open = null; return render(); }
@@ -556,12 +557,41 @@ export function shopScreen(t, root) {
 
   function settingsView() {
     const p = { ...shop.profile() }; if (!p.name) p.name = (toolStateShop() || '');
+    const area = (v, set, max) => { const t = h('textarea', { rows: 2, maxlength: max, oninput: (e) => set(e.target.value) }); t.value = v || ''; return t; };
+    const logoBox = h('div', { class: 'actions' });
+    const drawLogo = () => {
+      clear(logoBox);
+      if (p.logo) logoBox.append(h('img', { src: p.logo, alt: '', class: 'shop-logo-prev' }), h('button', { class: 'btn ghost small', onclick: () => { p.logo = ''; drawLogo(); } }, tr('Remove logo', 'লোগো সরান')));
+      const fileIn = h('input', { type: 'file', accept: 'image/*', class: 'sr-only', onchange: (e) => { const file = e.target.files?.[0]; if (file) shrinkImage(file, 320).then((url) => { p.logo = url; drawLogo(); }).catch(() => toast(tr('Could not read the picture', 'ছবিটি পড়া যায়নি'))); } });
+      logoBox.append(h('label', { class: 'btn small' }, '🖼️ ', p.logo ? tr('Change logo', 'লোগো বদলান') : tr('Add logo', 'লোগো যোগ করুন'), fileIn));
+    };
+    drawLogo();
+    let theme = p.theme || 'blue'; const themeBox = h('div');
+    const drawTheme = () => { clear(themeBox); themeBox.append(pills(THEME_NAMES, theme, (k) => { theme = k; drawTheme(); })); };
+    drawTheme();
+    const save = () => {
+      const t = (v) => (v || '').trim();
+      shop.setProfile({ ...shop.profile(), name: t(p.name), address: t(p.address), phone: t(p.phone), email: t(p.email), tagline: t(p.tagline), footer: t(p.footer), termsTitle: t(p.termsTitle), terms: t(p.terms), logo: p.logo || '', theme });
+      toast(tr('Saved', 'সেভ হয়েছে'));
+    };
+    const sample = () => { save(); const s = sampleSale(); printMemo(memoData(s), shop.profile().paper || 'A4'); };
     body.append(h('h3', {}, tr('Printed on every memo', 'প্রতিটি মেমোতে ছাপা হবে')),
       h('div', { class: 'grid2' }, field(tr('Shop / business name', 'দোকান / প্রতিষ্ঠানের নাম'), inp(p.name, (v) => { p.name = v; }, { maxlength: 80 })), field(tr('Address', 'ঠিকানা'), inp(p.address, (v) => { p.address = v; }, { maxlength: 160 })),
-        field(tr('Mobile', 'মোবাইল'), inp(p.phone, (v) => { p.phone = v; }, { type: 'tel', maxlength: 40 })), field(tr('Memo footer (e.g. Sold goods are not returned)', 'মেমোর নিচের লেখা (যেমন: বিক্রিত মাল ফেরত নেওয়া হয় না)'), inp(p.footer, (v) => { p.footer = v; }, { maxlength: 160 }))),
-      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: () => { shop.setProfile({ ...shop.profile(), name: (p.name || '').trim(), address: (p.address || '').trim(), phone: (p.phone || '').trim(), footer: (p.footer || '').trim() }); toast(tr('Saved', 'সেভ হয়েছে')); } }, tr('Save', 'সংরক্ষণ'))),
+        field(tr('Mobile (more than one: separate with commas)', 'মোবাইল (একাধিক হলে কমা দিন)'), inp(p.phone, (v) => { p.phone = v; }, { type: 'tel', maxlength: 60 })), field(tr('Email', 'ইমেইল'), inp(p.email, (v) => { p.email = v; }, { type: 'email', maxlength: 80 })),
+        field(tr('Tagline (e.g. Computer, Laptop & Networking Solution)', 'ট্যাগলাইন (যেমন: কম্পিউটার, ল্যাপটপ ও নেটওয়ার্কিং সলিউশন)'), inp(p.tagline, (v) => { p.tagline = v; }, { maxlength: 90 })),
+        field(tr('Memo footer (e.g. Thank you, come again!)', 'মেমোর নিচের লেখা (যেমন: ধন্যবাদ, আবার আসবেন)'), inp(p.footer, (v) => { p.footer = v; }, { maxlength: 160 })),
+        field(tr('Terms heading (e.g. WARRANTY)', 'শর্তের শিরোনাম (যেমন: ওয়ারেন্টি)'), inp(p.termsTitle, (v) => { p.termsTitle = v; }, { maxlength: 40 })),
+        field(tr('Terms / warranty text', 'শর্ত / ওয়ারেন্টির লেখা'), area(p.terms, (v) => { p.terms = v; }, 400))),
+      h('h3', {}, tr('Logo', 'লোগো')), logoBox,
+      h('h3', {}, tr('Invoice colour', 'ইনভয়েসের রং')), themeBox,
+      h('div', { class: 'actions' }, h('button', { class: 'btn primary', onclick: save }, tr('Save', 'সংরক্ষণ')), h('button', { class: 'btn', onclick: sample }, '🖨️ ', tr('Print a sample invoice', 'নমুনা ইনভয়েস প্রিন্ট'))),
       h('div', { class: 'note' }, tr('Everything is stored in this browser and included in the backup. Profit uses the average purchase price of each product. Customers are shared with the Customer Due Book; a memo’s unpaid amount is added there automatically. Deleting a memo or purchase puts the stock back.',
         'সব তথ্য এই ব্রাউজারে থাকে এবং ব্যাকআপে যুক্ত হয়। লাভ হিসাব হয় প্রতিটি পণ্যের গড় কেনা দাম ধরে। কাস্টমার তালিকা বাকির খাতার সাথে এক; মেমোর বাকি টাকা সেখানে নিজে থেকেই যোগ হয়। মেমো বা কেনা মুছলে স্টক আগের মতো ঠিক হয়।')));
+  }
+  function sampleSale() {
+    const items = [[tr('Sample product', 'নমুনা পণ্য') + ' ১', '2', '300'], [tr('Sample product', 'নমুনা পণ্য') + ' ২', '1', '1200'], [tr('Service charge', 'সার্ভিস চার্জ'), '1', '500']]
+      .map(([name, qty, price]) => ({ name, unit: '', qty, price, cost: '0' }));
+    return { invoiceNo: nextMemoNo(), customerName: tr('Customer name', 'ক্রেতার নাম'), customerPhone: '01XXXXXXXXX', customerAddress: tr('Address', 'ঠিকানা'), date: today(), items, subtotal: '2300', discount: '0', total: '2300', paid: '2000', note: '' };
   }
   const toolStateShop = () => { try { return JSON.parse(localStorage.getItem('bdsc.state.baki_khata') || 'null')?.shop; } catch { return ''; } };
 
