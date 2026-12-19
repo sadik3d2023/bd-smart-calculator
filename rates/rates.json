@@ -3,20 +3,20 @@
  "items": {
   "gold": {
    "auto": true,
-   "date": "2026-12-18",
+   "date": "2026-12-19",
    "values": {
     "gold_price": {
-     "price": "206803"
+     "price": "203653"
     },
     "zakat": {
-     "gp": "206803"
+     "gp": "203653"
     }
    },
    "extra": {
-    "k22": 206803,
-    "k21": 197472,
-    "k18": 169653,
-    "trad": 138218,
+    "k22": 203653,
+    "k21": 194497,
+    "k18": 167087,
+    "trad": 136177,
     "silver22": null
    },
    "source": "BAJUS price per bhori, read from goldpricebd.bd",
@@ -101,5 +101,5 @@
    "source_bn": "সাধারণ ভ্যাট হার ১৫%"
   }
  },
- "generated": "2026-12-18T09:53:16.401Z"
+ "generated": "2026-12-19T09:29:11.611Z"
 }
